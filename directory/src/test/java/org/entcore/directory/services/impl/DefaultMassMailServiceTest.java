@@ -1,5 +1,6 @@
 package org.entcore.directory.services.impl;
 
+import fr.wseduc.webutils.email.EmailSender;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.json.JsonArray;
@@ -7,6 +8,7 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.ext.unit.Async;
 import io.vertx.ext.unit.TestContext;
 import io.vertx.ext.unit.junit.VertxUnitRunner;
+import org.entcore.common.email.SimpleMassEmailSender;
 import org.entcore.common.user.DefaultFunctions;
 import org.entcore.common.user.UserInfos;
 import org.entcore.test.TestHelper;
@@ -22,6 +24,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.testcontainers.containers.Neo4jContainer;
 import org.testcontainers.shaded.com.google.common.collect.ImmutableMap;
+
+import java.lang.reflect.Proxy;
 
 @RunWith(VertxUnitRunner.class)
 public class DefaultMassMailServiceTest {
@@ -73,6 +77,30 @@ public class DefaultMassMailServiceTest {
                 .filter(u -> id.equals(u.getString("id")))
                 .findFirst()
                 .orElse(null);
+    }
+
+    /**
+     * <h1>Goal</h1>
+     * <p>Ensures that a structure mass mailing is sent as « Structure – ENT » with the configured address,
+     * and as the ENT itself when no structure is given.</p>
+     */
+    @Test
+    public void testStructureSenderUsesStructureName(final TestContext testContext) {
+        final EmailSender delegate = (EmailSender) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{EmailSender.class}, (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "getSenderEmail": return "ENT Scolaire <noreply@ent-scolaire.fr>";
+                        case "getHost": return "https://www.ent-scolaire.fr";
+                        default: return null;
+                    }
+                });
+        final Vertx vertx = test.vertx();
+        final DefaultMassMailService service = new DefaultMassMailService(vertx, vertx.eventBus(),
+                new SimpleMassEmailSender(delegate, new JsonObject()), new JsonObject(), null);
+        service.structureSender(null, "massmail-structure-01").onComplete(testContext.asyncAssertSuccess(from -> {
+            testContext.assertEquals("massmail structure 01 \u2013 ENT Scolaire <noreply@ent-scolaire.fr>", from);
+            service.structureSender(null, null).onComplete(testContext.asyncAssertSuccess(testContext::assertNull));
+        }));
     }
 
     /**

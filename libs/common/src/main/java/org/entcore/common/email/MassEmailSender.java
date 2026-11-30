@@ -19,6 +19,17 @@ import java.util.List;
 public interface MassEmailSender extends EmailSender {
 
     /**
+     * Expéditeur d'un e-mail envoyé au nom d'un établissement (« Établissement – ENT »), à passer
+     * en {@code from} de {@link #sendEmail}. Par défaut, l'expéditeur configuré, inchangé.
+     *
+     * @param host hôte de l'ENT concerné, {@code null} pour l'hôte par défaut
+     * @see SenderAddress#forStructure(EmailSender, String, String)
+     */
+    default String structureSender(String structureName, String host) {
+        return getSenderEmail();
+    }
+
+    /**
      * Send a batch of e-mails.
      * <p>
      * The default implementation is "naive": it loops over the mails and calls

@@ -14,6 +14,7 @@ import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
+import org.entcore.common.email.SenderAddress;
 import org.entcore.common.neo4j.Neo4j;
 import org.entcore.common.user.UserInfos;
 import org.entcore.directory.services.MassMailService;
@@ -237,17 +238,41 @@ public class DefaultMassMailService extends Renders implements MassMailService {
                     onDone.run();
                     return;
                 }
-                for (int w = 0; w < MAIL_CONCURRENCY && w < recipients.size(); w++) {
-                    sendNextMail(request, template, templateName, header, mailHeaders, branding, recipients, next, workers, job, onDone);
-                }
+                structureSender(request, structureId).onComplete(senderRes -> {
+                    final String from = senderRes.result();
+                    for (int w = 0; w < MAIL_CONCURRENCY && w < recipients.size(); w++) {
+                        sendNextMail(request, template, templateName, header, mailHeaders, branding, from, recipients, next, workers, job, onDone);
+                    }
+                });
             });
         });
     }
 
+    /**
+     * Expéditeur « Établissement – ENT » d'un publipostage d'établissement ({@code null}, donc
+     * l'expéditeur de l'ENT, sans établissement ou si son nom est introuvable).
+     */
+    Future<String> structureSender(final HttpServerRequest request, final String structureId) {
+        if (structureId == null || structureId.trim().isEmpty()) {
+            return Future.succeededFuture(null);
+        }
+        final Promise<String> promise = Promise.promise();
+        neo.execute("MATCH (s:Structure {id: $structureId}) RETURN s.name as name",
+                new JsonObject().put("structureId", structureId),
+                validResultHandler(res -> {
+                    final String name = res.isRight() && !res.right().getValue().isEmpty()
+                            ? res.right().getValue().getJsonObject(0).getString("name") : null;
+                    promise.complete(name == null || name.trim().isEmpty() ? null
+                            : SenderAddress.forStructure(notifHelper, name, notifHelper.getHost(request)));
+                }));
+        return promise.future();
+    }
+
     /** Prend le compte suivant de la file et l'envoie ; le dernier ouvrier à s'arrêter clôt le lot. */
     private void sendNextMail(final HttpServerRequest request, final String template, final String templateName,
-            final String header, final JsonArray mailHeaders, final JsonObject branding, final List<JsonObject> recipients,
-            final AtomicInteger next, final AtomicInteger workers, final JsonObject job, final Runnable onDone) {
+            final String header, final JsonArray mailHeaders, final JsonObject branding, final String from,
+            final List<JsonObject> recipients, final AtomicInteger next, final AtomicInteger workers,
+            final JsonObject job, final Runnable onDone) {
         final int i = next.getAndIncrement();
         if (i >= recipients.size()) {
             if (workers.decrementAndGet() == 0) {
@@ -258,7 +283,7 @@ public class DefaultMassMailService extends Renders implements MassMailService {
         final JsonObject user = recipients.get(i);
         final Handler<String> recordAndContinue = error -> {
             recordMailResult(job, user, error);
-            sendNextMail(request, template, templateName, header, mailHeaders, branding, recipients, next, workers, job, onDone);
+            sendNextMail(request, template, templateName, header, mailHeaders, branding, from, recipients, next, workers, job, onDone);
         };
         try {
             final String mailTitle = !user.containsKey("activationCode") ||
@@ -279,7 +304,7 @@ public class DefaultMassMailService extends Renders implements MassMailService {
                 }
                 notifHelper.sendEmail(
                         request,
-                        user.getString("email"), null, null,
+                        user.getString("email"), from, null, null,
                         mailTitle,
                         header + processedTemplate, null, true, mailHeaders,
                         handlerToAsyncHandler(event -> {

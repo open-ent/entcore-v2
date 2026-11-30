@@ -45,6 +45,7 @@ public class EmailFactory {
 	private Vertx vertx;
 	private JsonObject config;
 	private JsonObject moduleConfig;
+	private JsonObject sharedSenderNames;
 	private final Logger log = LoggerFactory.getLogger(EmailFactory.class);
 
 	private static class EmailFactoryHolder {
@@ -59,10 +60,29 @@ public class EmailFactory {
 
 	public void init(Vertx vertx, JsonObject config, Promise<EmailFactory> initPromise) {
 		this.vertx = vertx;
+		this.sharedSenderNames = null;
 		if (config != null && config.getJsonObject("emailConfig") != null) {
 			this.config = config.getJsonObject("emailConfig");
 			this.moduleConfig = config;
-			initPromise.complete(this);
+			if (this.config.getValue("senderNames") instanceof JsonObject) {
+				initPromise.complete(this);
+				return;
+			}
+			// Les noms d'expéditeur se déclarent une fois, dans l'emailConfig partagé.
+			final SharedDataHelper sharedDataHelper = SharedDataHelper.getInstance();
+			sharedDataHelper.init(vertx);
+			sharedDataHelper.<String, String>getLocal("server", "emailConfig").onComplete(ar -> {
+				try {
+					final Object names = ar.succeeded() && ar.result() != null
+							? new JsonObject(ar.result()).getValue("senderNames") : null;
+					if (names instanceof JsonObject) {
+						this.sharedSenderNames = (JsonObject) names;
+					}
+				} catch (RuntimeException e) {
+					log.warn("Unreadable shared emailConfig.senderNames", e);
+				}
+				initPromise.complete(this);
+			});
 		} else {
 			final SharedDataHelper sharedDataHelper = SharedDataHelper.getInstance();
 			sharedDataHelper.init(vertx);
@@ -152,7 +172,22 @@ public class EmailFactory {
 		if (sender instanceof MassEmailSender) {
 			return (MassEmailSender) sender;
 		}
+		if (sender instanceof SMTPSender) {
+			return new SimpleMassEmailSender(sender, senderNames());
+		}
 		return new SimpleMassEmailSender(sender);
+	}
+
+	/**
+	 * Noms d'ENT par hôte affichés en expéditeur ({@code emailConfig.senderNames}) : ceux du bloc
+	 * {@code emailConfig} du module, sinon ceux de la configuration partagée.
+	 */
+	private JsonObject senderNames() {
+		final Object own = config == null ? null : config.getValue("senderNames");
+		if (own instanceof JsonObject) {
+			return (JsonObject) own;
+		}
+		return sharedSenderNames != null ? sharedSenderNames : new JsonObject();
 	}
 
 }
