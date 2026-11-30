@@ -1382,6 +1382,7 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 					j.put("children", children);
 					final JsonObject cache = (results.getJsonArray(4) != null && results.getJsonArray(4).size() > 0 &&
 							results.getJsonArray(4).getJsonObject(0) != null) ? results.getJsonArray(4).getJsonObject(0) : new JsonObject();
+					unwrapPreferences(cache);
 					j.put("cache", cache);
 					j.put("widgets", getOrElse(j3.getJsonArray("widgets"), new JsonArray()));
 					//return unique options
@@ -1394,6 +1395,25 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 				}
 			}
 		});
+	}
+
+	/**
+	 * Préférences mises en cache à la connexion, ramenées à {@code {application: valeur}}.
+	 *
+	 * <p>Dans une transaction, Neo4j rend un nœud par ses seules propriétés ; ArcadeDB le rend emballé,
+	 * {@code {metadata: {…}, data: {propriétés}}}. Sans ce déballage, aucune préférence enregistrée (langue, thème,
+	 * établissement…) n'était relue par une nouvelle session.</p>
+	 * <p>Ex. : {@code {preferences: {metadata: {…}, data: {language: "fr"}}}} → {@code {preferences: {language: "fr"}}}.
+	 * Une application nommée « data » seule, sans {@code metadata}, est laissée telle quelle.</p>
+	 */
+	static void unwrapPreferences(JsonObject cache) {
+		final Object preferences = cache.getValue("preferences");
+		if (!(preferences instanceof JsonObject)) return;
+		final Object metadata = ((JsonObject) preferences).getValue("metadata");
+		final Object data = ((JsonObject) preferences).getValue("data");
+		if (metadata instanceof JsonObject && data instanceof JsonObject) {
+			cache.put("preferences", ((JsonObject) data).copy());
+		}
 	}
 
 }
