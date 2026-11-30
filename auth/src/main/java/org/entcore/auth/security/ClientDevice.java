@@ -18,7 +18,6 @@
 
 package org.entcore.auth.security;
 
-import fr.wseduc.webutils.http.Renders;
 import fr.wseduc.webutils.request.CookieHelper;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.json.JsonObject;
@@ -151,15 +150,14 @@ public final class ClientDevice {
     }
 
     /**
-     * Adresse IP de l'appelant. {@link Renders#getIp(HttpServerRequest)} lève une
+     * Adresse IP de l'appelant. {@code Renders.getIp(HttpServerRequest)} lève une
      * {@code NullPointerException} quand {@code remoteAddress()} est null (connexion déjà
      * fermée) : l'absence d'IP ne doit pas faire échouer la connexion.
      */
     private static String ip(final HttpServerRequest request) {
         try {
-            // Renders.getIp renvoie l'en-tête X-Forwarded-For brut (« client, proxy… ») :
-            // seule la première adresse est celle de l'appareil.
-            return org.entcore.common.geo.GeoIpLocator.normalizeIp(Renders.getIp(request));
+            // Pas Renders.getIp, qui renvoie X-Forwarded-For brut : son début est écrit par le client.
+            return org.entcore.common.http.ClientIp.of(request);
         } catch (Exception e) {
             log.debug("Unable to resolve client ip", e);
             return null;

@@ -51,6 +51,12 @@ public class HttpServerRequestAdapter implements Request {
 
 	@Override
 	public String getHeader(String name) {
+		// Un en-tête répété compte pour une seule liste : n'en lire que la première ligne
+		// laisserait le client choisir l'adresse vue par ClientIp.
+		if ("X-Forwarded-For".equalsIgnoreCase(name)) {
+			final java.util.List<String> values = request.headers().getAll(name);
+			return values == null || values.isEmpty() ? null : String.join(",", values);
+		}
 		return request.headers().get(name);
 	}
 

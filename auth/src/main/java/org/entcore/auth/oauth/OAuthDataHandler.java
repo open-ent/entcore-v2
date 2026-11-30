@@ -264,14 +264,8 @@ public class OAuthDataHandler extends DataHandler implements OpenIdDataHandler {
 	/** Résout l'IP source de la requête courante depuis les en-têtes du reverse-proxy. */
 	private String getSourceIp() {
 		try {
-			String xff = getRequest().getHeader("X-Forwarded-For");
-			if (xff != null && !xff.trim().isEmpty()) {
-				return xff.split(",")[0].trim();
-			}
-			String real = getRequest().getHeader("X-Real-IP");
-			if (real != null && !real.trim().isEmpty()) {
-				return real.trim();
-			}
+			// Dernier maillon, seul ajouté par notre mandataire : le reste est écrit par le client.
+			return org.entcore.common.http.ClientIp.lastHop(getRequest().getHeader("X-Forwarded-For"));
 		} catch (Exception e) {
 			log.debug("Unable to resolve source ip for ban capture", e);
 		}

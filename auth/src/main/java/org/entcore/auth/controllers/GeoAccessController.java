@@ -327,7 +327,7 @@ public class GeoAccessController extends BaseController {
         withAdmin(request, user -> {
             String ip = request.params().get("ip");
             if (ip == null || ip.trim().isEmpty()) {
-                ip = GeoIpLocator.normalizeIp(fr.wseduc.webutils.http.Renders.getIp(request));
+                ip = org.entcore.common.http.ClientIp.of(request);
             }
             final String profile = request.params().get("profile");
             final String structureId = request.params().get("structureId");

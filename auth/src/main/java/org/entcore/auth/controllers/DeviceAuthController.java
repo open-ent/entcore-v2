@@ -585,7 +585,7 @@ public class DeviceAuthController extends BaseController {
                 return;
             }
             approvalService.open(userInfos.getUserId(), sessionId,
-                            Renders.getIp(request), request.headers().get("User-Agent"))
+                            org.entcore.common.http.ClientIp.of(request), request.headers().get("User-Agent"))
                     .onSuccess(approval -> {
                         // La notification ne fait que raccourcir le chemin : si elle n'arrive
                         // pas, ou si rien n'est configuré, le code affiché suffit.

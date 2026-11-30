@@ -1211,7 +1211,7 @@ public class AuthController extends BaseController {
 	@Get("/internal/userinfo")
 	@SecuredAction(value = "auth.user.info", type = ActionType.AUTHENTICATED)
 	public void internalUserInfo(final HttpServerRequest request) {
-		if (!(request instanceof SecureHttpServerRequest) || !internalAddress.contains(getIp(request))) {
+		if (!(request instanceof SecureHttpServerRequest) || !internalAddress.contains(org.entcore.common.http.ClientIp.of(request))) {
 			forbidden(request);
 			return;
 		}
