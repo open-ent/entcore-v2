@@ -154,6 +154,8 @@ public class AuthController extends BaseController {
 	private String smsProvider;
 	private boolean slo;
 	private List<String> internalAddress;
+	/** Secret partagé avec le dashboard pour fermer les sessions d'un compte (cf. dropSessionsInternal). */
+	private String internalSessionSecret;
 	private boolean checkFederatedLogin = false;
 	private long jwtTtlSeconds;
 	private TimelineHelper notification;
@@ -247,6 +249,10 @@ public class AuthController extends BaseController {
 		invalidEmails = MapFactory.getSyncClusterMap("invalidEmails", vertx);
 		internalAddress = config.getJsonArray("internalAddress",
 				new JsonArray().add("localhost").add("127.0.0.1")).getList();
+		internalSessionSecret = config.getString("internalSessionSecret", "");
+		if (!org.entcore.auth.security.InternalSecret.configured(internalSessionSecret)) {
+			log.info("[auth] Fermeture interne des sessions inactive (internalSessionSecret absent ou trop court).");
+		}
 		sloServiceImpl = new OpenIdSloServiceImpl(vertx, oauthDataFactory);
 		// Politique de blocage temporaire (mêmes clés que la fabrique OAuthDataHandler).
 		pwMaxRetry = config.getInteger("maxRetry", 5);
@@ -1206,6 +1212,44 @@ public class AuthController extends BaseController {
 		} else {
 			eventStore.createConnectorEvent(user, custom, new JsonObject());
 		}
+	}
+
+	/**
+	 * Ferme toutes les sessions d'un compte, jetons OAuth (mobile) compris, à la demande d'un service
+	 * de la plateforme qui agit sans session : le dashboard, quand un parent retire son accord.
+	 * N'écrit rien sur le compte. Authentifiée par le seul secret partagé, la route est joignable
+	 * depuis Internet : sans secret configuré, elle répond 404 comme si elle n'existait pas.
+	 */
+	@Delete("/internal/sessions/user/:userId")
+	public void dropSessionsInternal(final HttpServerRequest request) {
+		if (!org.entcore.auth.security.InternalSecret.configured(internalSessionSecret)) {
+			notFound(request);
+			return;
+		}
+		if (!org.entcore.auth.security.InternalSecret.matches(request.headers().get("X-Internal-Secret"), internalSessionSecret)) {
+			trace.info(getIp(request) + " - Fermeture interne des sessions refusée : secret invalide");
+			unauthorized(request);
+			return;
+		}
+		final String userId = request.params().get("userId");
+		if (userId == null || !userId.matches("[A-Za-z0-9-]{1,64}")) {
+			badRequest(request);
+			return;
+		}
+		UserUtils.deletePermanentSession(eb, userId, null, null, permanent ->
+			UserUtils.deleteCacheSession(eb, userId, null, cached -> {
+				// Le module session répond en erreur quand le compte n'a aucune session en mémoire :
+				// seul l'effacement des sessions persistantes et des jetons OAuth fait foi.
+				final boolean ok = Boolean.TRUE.equals(permanent);
+				trace.info(getIp(request) + " - Fermeture interne des sessions de " + userId
+						+ (ok ? "" : " : ÉCHEC") + " ("
+						+ (cached != null ? cached.size() + " en mémoire" : "aucune en mémoire") + ")");
+				if (ok) {
+					request.response().setStatusCode(204).end();
+				} else {
+					renderError(request);
+				}
+			}));
 	}
 
 	@Get("/internal/userinfo")
