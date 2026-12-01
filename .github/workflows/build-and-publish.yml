@@ -235,7 +235,7 @@ jobs:
           test -f "$DST/view/index.html" || { echo "::error::conversation view/index.html manquant après build"; exit 1; }
           test -n "$(ls "$DST"/public/index-*.js 2>/dev/null)" || { echo "::error::bundle public/index-*.js manquant"; exit 1; }
 
-      - name: Build React frontends ?ui=react (directory, timeline, workspace)
+      - name: Build React frontends ?ui=react (archive, directory, timeline, workspace)
         # Les vues *-react.html (mon-compte, annuaire, historique, préférences) chargent un
         # bundle IIFE unique /<module>/public/react/<module>.js produit par Vite. Sans cette
         # étape le jar ne l'embarque pas : la vue répond 200 mais la page reste blanche
@@ -243,9 +243,9 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.OPENENT_PACKAGES_TOKEN }}
         run: |
-          # packageManager de ces trois sous-projets : pnpm@9.12.2 (pas de corepack sous Node 26).
+          # packageManager de ces quatre sous-projets : pnpm@9.12.2 (pas de corepack sous Node 26).
           npm i -g pnpm@9.12.2
-          for spec in directory:frontend:directory timeline:frontend-account:timeline workspace:frontend:workspace; do
+          for spec in archive:frontend:archive directory:frontend:directory timeline:frontend-account:timeline workspace:frontend:workspace; do
             IFS=: read -r mod dir entry <<< "$spec"
             (cd "$mod/$dir" && pnpm install --no-frozen-lockfile && pnpm build)
             DST="$mod/src/main/resources/public/react"
