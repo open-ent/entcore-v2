@@ -845,6 +845,18 @@ public class WorkspaceController extends BaseController {
 			query.setTrasherId(user.getUserId());
 			break;
 		}
+		// `filter=all` sans `id` ni pagination (sélecteur de ressources de l'éditeur :
+		// `/workspace/documents?filter=all&hierarchical=true`) chargeait TOUS les documents visibles de
+		// l'usager — les siens, les partagés, la corbeille, toutes applications — en un seul tableau
+		// sérialisé sur la boucle d'événements. Pour un usager très partagé, cela a saturé le tas du
+		// launcher (OOM en prod le 02/12/2026). On borne aux plus récemment modifiés.
+		if ("all".equals(filter) && StringUtils.isEmpty(id) && query.getLimit() == null) {
+			query.setLimit(config.getInteger("documents-all-max", 2000));
+			query.setSkip(0);
+			if (query.getSort() == null || query.getSort().isEmpty()) {
+				query.addSort("modified", ElementSort.Desc);
+			}
+		}
 		return query;
 	}
 
