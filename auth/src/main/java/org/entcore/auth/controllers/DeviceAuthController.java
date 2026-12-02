@@ -496,6 +496,20 @@ public class DeviceAuthController extends BaseController {
         final String userId = credential.getString("userId");
         final String deviceId = credential.getString("deviceId");
         final JsonObject clientInfos = ClientDevice.infosForDevice(request, deviceId);
+        // Adresse bannie : refus explicite portant le lien de la page d'accès suspendu, que
+        // l'application ouvre ; sans cela, elle ne verrait qu'un échec de connexion.
+        org.entcore.auth.security.IpBanSuspension.pageFor(userId, clientInfos.getString("ip"), null).onComplete(suspended -> {
+            if (suspended.succeeded() && suspended.result() != null) {
+                renderJson(request, new JsonObject().put("error", "access_suspended").put("url", suspended.result()), 403);
+                return;
+            }
+            createDeviceSession(request, credential, rememberMe, secureLocation, userId, deviceId, clientInfos);
+        });
+    }
+
+    private void createDeviceSession(final HttpServerRequest request, final JsonObject credential, final boolean rememberMe,
+                                     final boolean secureLocation, final String userId, final String deviceId,
+                                     final JsonObject clientInfos) {
         UserUtils.createSession(eb, userId, secureLocation, clientInfos, sessionId -> {
             if (sessionId == null || sessionId.trim().isEmpty()) {
                 log.error("Unable to create session for device login of user " + userId);
