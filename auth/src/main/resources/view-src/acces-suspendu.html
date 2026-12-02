@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Accès suspendu</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #f4f6fa; font-family: Helvetica, Arial, sans-serif; color: #1f2933; padding: 16px; box-sizing: border-box; }
+    main { background: #fff; max-width: 560px; width: 100%; border-radius: 8px; overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+    header { background: #2160d8; color: #fff; padding: 16px 28px; font-weight: 700; font-size: 18px; }
+    section { padding: 28px; }
+    h1 { font-size: 20px; margin: 0 0 16px; }
+    p { line-height: 1.6; margin: 0 0 12px; }
+    .notice { background: #f4f7fc; border: 1px solid #e5ebf4; border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+    .muted { color: #6b7280; font-size: 13px; }
+    .error { color: #b3261e; }
+    label { display: block; font-weight: 600; margin: 16px 0 6px; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 140px; font: inherit; padding: 10px;
+      border: 1px solid #c3cad6; border-radius: 6px; }
+    button { margin-top: 12px; background: #2160d8; color: #fff; border: 0; border-radius: 4px; padding: 12px 20px;
+      font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    a { color: #2160d8; }
+  </style>
+</head>
+<body>
+<main>
+  <header>ENT Scolaire</header>
+  <section aria-live="polite">
+    <h1>Accès suspendu</h1>
+    <div id="state"><p>Chargement…</p></div>
+    <p class="muted"><a href="/auth/login">Retour à la page de connexion</a></p>
+  </section>
+</main>
+<script>
+(function () {
+  var token = new URLSearchParams(window.location.search).get('t') || '';
+  var root = document.getElementById('state');
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+  function date(ms) { return new Date(ms).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }); }
+  function post(path, body) {
+    return fetch('/auth/acces-suspendu/' + path, { method: 'POST', credentials: 'omit',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d.httpStatus = r.status; return d; }); });
+  }
+  var DECISIONS = { KEEP: 'La suspension est maintenue.', EXEMPT: 'Votre compte peut de nouveau se connecter depuis cette adresse.',
+    LIFT: 'La suspension a été levée.' };
+  function render(s) {
+    root.replaceChildren();
+    if (s.error) { root.append(el('p', s.error, 'error')); return; }
+    if (s.lifted) { root.append(el('p', 'Cette suspension n’est plus en vigueur : vous pouvez vous reconnecter.')); return; }
+    root.append(el('p', 'Les connexions depuis le réseau que vous utilisez sont suspendues jusqu’au ' + date(s.endsAt) + '.'));
+    var notice = el('div', null, 'notice');
+    notice.append(el('p', 'Motif : ' + s.publicReason));
+    notice.append(el('p', 'Référence à rappeler : ' + s.reference, 'muted'));
+    root.append(notice);
+    if (s.appeal) {
+      root.append(el('p', 'Votre demande du ' + date(s.appeal.createdAt) + ' a bien été reçue.'));
+      if (s.appeal.status === 'ANSWERED') {
+        root.append(el('p', 'Réponse : ' + s.appeal.answer));
+        root.append(el('p', DECISIONS[s.appeal.decision] || ''));
+      } else {
+        root.append(el('p', 'Elle sera examinée par l’équipe de la plateforme. Reconnectez-vous plus tard pour lire la réponse.', 'muted'));
+      }
+      return;
+    }
+    root.append(el('p', 'Si vous pensez qu’il s’agit d’une erreur, par exemple sur un réseau partagé, expliquez votre situation.'));
+    var form = el('form'); var label = el('label', 'Votre demande d’explication'); label.htmlFor = 'message';
+    var area = el('textarea'); area.id = 'message'; area.maxLength = 2000; area.required = true;
+    var help = el('p', 'N’indiquez aucun mot de passe. 2 000 caractères au plus.', 'muted');
+    var button = el('button', 'Envoyer ma demande'); button.type = 'submit';
+    var error = el('p', '', 'error');
+    form.append(label, area, help, button, error);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); button.disabled = true; error.textContent = '';
+      post('demande', { t: token, message: area.value }).then(function (d) {
+        if (d.httpStatus === 201) return load();
+        error.textContent = d.error || 'Le service est momentanément indisponible.'; button.disabled = false;
+      }).catch(function () { error.textContent = 'Le service est momentanément indisponible.'; button.disabled = false; });
+    });
+    root.append(form);
+  }
+  function load() { return post('etat', { t: token }).then(render).catch(function () { render({ error: 'Le service est momentanément indisponible.' }); }); }
+  load();
+})();
+</script>
+</body>
+</html>

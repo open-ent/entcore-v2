@@ -1034,6 +1034,19 @@ public class AuthController extends BaseController {
 	 */
 	private void createSessionForMobile(final String userId, final Response response, final HttpServerRequest request) {
 		final String token = (String) Json.decodeValue(response.getBody(), Map.class).get("access_token");
+		final JsonObject mobileInfos = ClientDevice.infosWithoutCookie(request);
+		org.entcore.auth.security.IpBanSuspension.pageFor(userId, mobileInfos.getString("ip"), null).onComplete(suspended -> {
+			if (suspended.succeeded() && suspended.result() != null) {
+				// Le jeton émis reste inutilisable : toute session qu'il ouvrirait est refusée.
+				renderJson(request, new JsonObject().put("error", "access_suspended")
+						.put("error_description", suspended.result()), 403);
+				return;
+			}
+			openMobileSession(userId, response, request, token);
+		});
+	}
+
+	private void openMobileSession(final String userId, final Response response, final HttpServerRequest request, final String token) {
 		// L'application mobile s'authentifie par jeton et ne conserve pas nos cookies :
 		// on enregistre l'IP et le client, sans identifiant d'appareil persistant.
 		UserUtils.createSessionWithId(eb, userId, token, "true".equals(request.formAttributes().get("secureLocation")),
@@ -1045,6 +1058,18 @@ public class AuthController extends BaseController {
 
 	private void createSession(String userId, final HttpServerRequest request, final String callBack) {
 		final JsonObject clientInfos = ClientDevice.infos(request);
+		// Adresse bannie : page d'accès suspendu (motif, recours) plutôt qu'un échec trompeur.
+		org.entcore.auth.security.IpBanSuspension.pageFor(userId, clientInfos.getString("ip"),
+				request.formAttributes().get("email")).onComplete(suspended -> {
+			if (suspended.succeeded() && suspended.result() != null) {
+				request.response().setStatusCode(302).putHeader("Location", suspended.result()).end();
+				return;
+			}
+			openSession(userId, request, callBack, clientInfos);
+		});
+	}
+
+	private void openSession(String userId, final HttpServerRequest request, final String callBack, final JsonObject clientInfos) {
 		UserUtils.createSession(eb, userId, "true".equals(request.formAttributes().get("secureLocation")), clientInfos,
 				sessionId -> {
 					if (sessionId != null && !sessionId.trim().isEmpty()) {

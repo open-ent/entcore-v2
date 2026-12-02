@@ -36,6 +36,8 @@ import org.entcore.common.cache.CacheService;
 import org.entcore.common.geo.GeoAccessPolicies;
 import org.entcore.common.geo.GeoAccessPolicy;
 import org.entcore.common.geo.GeoIpLocator;
+import org.entcore.common.security.IpBan;
+import org.entcore.common.security.IpBans;
 import org.entcore.common.neo4j.Neo4j;
 import org.entcore.common.redis.Redis;
 import org.entcore.common.session.SessionRecreationRequest;
@@ -67,6 +69,8 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 
 	public void start(Promise<Void> startPromise) {
 		super.start();
+		// Un bannissement posé ou levé sur un nœud vaut tout de suite pour tous.
+		vertx.eventBus().consumer(IpBan.CHANGED_ADDRESS, m -> IpBans.invalidate());
 		final SharedDataHelper sharedDataHelper = SharedDataHelper.getInstance();
 		sharedDataHelper.init(vertx);
 		sharedDataHelper.<String, String>getLocalMulti("server", "signKey", "sameSiteValue")
@@ -788,7 +792,12 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 												  final JsonObject clientInfos) {
 		final Promise<Pair<String, JsonObject>> sessionPromise = Promise.promise();
 		final String sessionId = (sId != null) ? sId : UUID.randomUUID().toString();
-		generateSessionInfos(userId, rawInfos -> applyGeoAccess(userId, rawInfos, clientInfos).onComplete(geo -> new Handler<JsonObject>() {
+		generateSessionInfos(userId, rawInfos -> bannedIp(userId, rawInfos, clientInfos).onComplete(banned -> {
+			if (banned.succeeded() && banned.result() != null) {
+				sessionPromise.fail(IP_BANNED);
+				return;
+			}
+			applyGeoAccess(userId, rawInfos, clientInfos).onComplete(geo -> new Handler<JsonObject>() {
 			@Override
 			public void handle(JsonObject infos) {
 				if (infos != null) {
@@ -826,8 +835,40 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 					sessionPromise.complete(Pair.of(sessionId, null));
 				}
 			}
-		}.handle(rawInfos)));
+		}.handle(rawInfos));
+		}));
 		return sessionPromise.future();
+	}
+
+	/** Motif d'échec d'une création de session refusée par un bannissement d'adresse. */
+	public static final String IP_BANNED = "ip.banned";
+
+	/**
+	 * Bannissement d'adresse IP : passage commun à toutes les créations, restaurations et
+	 * recréations de session (web, mobile, SSO, assistance). Le super-administrateur n'est
+	 * jamais concerné, pour qu'une erreur de saisie ne ferme pas la plateforme à ceux qui la
+	 * corrigent. Une base injoignable laisse passer (cf. {@link IpBans}).
+	 */
+	private Future<JsonObject> bannedIp(final String userId, final JsonObject infos, final JsonObject clientInfos) {
+		final String ip = clientInfos != null ? clientInfos.getString("ip") : null;
+		if (infos == null || ip == null || ip.isEmpty()
+				|| infos.getJsonObject("functions", new JsonObject()).containsKey("SUPER_ADMIN")) {
+			return Future.succeededFuture();
+		}
+		return IpBans.matching(ip, userId).map(ban -> {
+			if (ban != null) {
+				logger.info("Session refused for user " + userId + " : address under ip ban " + ban.getString("_id"));
+				mongo.save(IpBan.EVENTS_COLLECTION, new JsonObject()
+						.put("type", "REFUSED")
+						.put("banId", ban.getString("_id"))
+						.put("userId", userId)
+						.put("login", infos.getString("login"))
+						.put("ip", GeoIpLocator.normalizeIp(ip))
+						.put("ua", clientInfos.getString("ua"))
+						.put("date", MongoDb.now()));
+			}
+			return ban;
+		}).otherwise(e -> null);
 	}
 
 	/**

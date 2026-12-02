@@ -99,6 +99,17 @@ public abstract class AbstractFederateController extends BaseController {
 
 	protected void createSession(String userId, String sessionIndex, String nameId, final HttpServerRequest request) {
 		final JsonObject clientInfos = ClientDevice.infos(request);
+		org.entcore.auth.security.IpBanSuspension.pageFor(userId, clientInfos.getString("ip"), null).onComplete(suspended -> {
+			if (suspended.succeeded() && suspended.result() != null) {
+				request.response().setStatusCode(302).putHeader("Location", suspended.result()).end();
+				return;
+			}
+			openSession(userId, sessionIndex, nameId, request, clientInfos);
+		});
+	}
+
+	private void openSession(String userId, String sessionIndex, String nameId, final HttpServerRequest request,
+			final JsonObject clientInfos) {
 		UserUtils.createSession(eb, userId, sessionIndex, nameId, clientInfos,
 				new io.vertx.core.Handler<String>() {
 

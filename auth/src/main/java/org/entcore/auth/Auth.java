@@ -326,6 +326,7 @@ public class Auth extends BaseServer {
 
 		// Zones géographiques autorisées pour se connecter + carte des IP de connexion
 		addController(new GeoAccessController());
+		addController(new IpBanController());
 
 		if (config.containsKey("carbonio-base-url")
 				&& config.containsKey("carbonio-redirect-url")
