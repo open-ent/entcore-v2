@@ -1,114 +1,87 @@
-# À propos d'Entcore
-    
-* Licence : [AGPL v3](http://www.gnu.org/licenses/agpl.txt) - Copyright Edifice
+# Entcore v2 — noyau d'Open ENT
+
+* Licence : [AGPL v3](http://www.gnu.org/licenses/agpl.txt) — Copyright Edifice (voir [LICENSE](LICENSE), [NOTICE](NOTICE))
 * Financeur(s) : Edifice
-* Développeur(s) : Edifice
-* Description : l’application entcore est un noyau d'ENT modulaire et performant.
+* Développeur(s) : Edifice (noyau d'origine), Pass-Tech (évolutions Open ENT)
+* Description : entcore est le noyau modulaire d'[ENT](https://fr.wikipedia.org/wiki/Espace_num%C3%A9rique_de_travail)
+  sur lequel repose [Open ENT](https://github.com/open-ent). Il convient aussi bien au premier qu'au second degré.
 
+Ce dépôt est le fork Open ENT de [edificeio/entcore](https://github.com/edificeio/entcore).
+Les versions publiées par Open ENT portent le suffixe `-patched` (par exemple `6.16.14-patched`) :
+elles reprennent une version d'Edifice et y ajoutent les correctifs et fonctionnalités d'Open ENT.
 
-Notes d'utilisation
-====================
+## Branches
 
-Ent-Core est un [ENT](https://fr.wikipedia.org/wiki/Espace_num%C3%A9rique_de_travail) minimaliste,
-modulaire et versatile. Il permet d'implémenter aussi bien des ENT de premier et de second degré.
+| Branche | Version (`revision` du pom) | Rôle |
+|---|---|---|
+| `6.16.14-patched-dev` | `6.16.14-patched` | Branche active, version servie en production. JDK 25 ; bibliothèques `entcore-libs` réintégrées sous `libs/`. |
+| `6.16.10-patched-dev` | `6.16.10-patched` | Ligne 6.16 précédente (JDK 21). |
+| `6.14.9-patched-dev` | `6.14.9-patched` | Ligne 6.14 (JDK 21). |
+| `master` | `6.14.14` | Branche par défaut, alignée sur l'amont Edifice. |
+| `dev` | `6.14-SNAPSHOT` | Ancienne branche de développement, inactive. |
+| `feature/*`, `fix/*` | — | Branches de travail, fusionnées dans la branche `-patched-dev` concernée. |
 
-**Remarques** : _Ces notes proposent une démarche rapide de prise en main (typiquement l'installation d'une machine de développement).
-Elles ne détaillent pas l'installation des composants techniques (ex : base de données)._
+## Modules
 
-# Installation rapide
+Le réacteur Maven regroupe : `admin`, `app-registry`, `archive`, `audience`, `auth`, `cas`,
+`communication`, `conversation`, `directory`, `feeder`, `infra`, `interoperability`, `portal`,
+`timeline`, `workspace` et `tests` (plus `libs` à partir de 6.16.14-patched).
 
-## Récupérer le code
+## Construire
 
-Installer le [Git](http://git-scm.com/) et lancer la commande suivante dans un terminal
+Le script `build.sh` construit le front et le back dans des conteneurs Docker :
 
-	git clone http://code.web-education.net/one/ent-core.git
+```shell
+./build.sh init clean install   # front + back
+./build.sh buildBackend         # back seul
+./build.sh test                 # tests unitaires
+./build.sh itTests              # tests d'intégration
+```
 
-## Installer les composants techniques
+Les options `--no-docker` (outils installés sur la machine) et `--module=<nom>` (un seul module)
+réduisent le périmètre.
 
-* __JSE 7__
-* __Gralde 1.6__ (http://www.gradle.org/downloads)
-* __Vert.x 2.O.0__ final (http://vertx.io/downloads.html)
-* __Neo4j 2__ (http://www.neo4j.org/download/linux)
-* __MongoDB 2.4__ (http://docs.mongodb.org/manual/tutorial/install-mongodb-on-debian/)
+## Publier
 
-## Configurer
+Le workflow [Build & Publish](.github/workflows/build-and-publish.yml) se déclenche à chaque push
+sur une branche `*-patched` ou `*-patched-dev`, ainsi qu'à la demande. Il publie les artefacts sur
+GitHub Packages et les fat JARs sur le Nexus Open ENT, en **écrasant** ceux de la même version.
 
-Reiseigner le dépôt mandataire de dépendances Maven d'ent-core.
-Ajouter au fichier `{VERTX_HOME}/conf/repos.txt` la ligne suivante :
-
-	maven:http://maven.web-education.net/nexus/content/groups/public/
-
-_Remarques_ : L'utilisateur qui lance ent-core doit avoir les droits sur le dossier d'installation de Vert.x,
-pour permettre l'installation de modules (Vert.x) systèmes.
-
-Installer le schéma de base neo4j :
-
-	neo4j-shell < {VERSION_ENTCORE}/{NOM_SCHEMA}-schema.cypher
-
-## Compiler et Lancer
-
-Lancer la commande de construction _gradle_ à la racine du dépôt _ent-core_ :
-
-	gradle copyMod
-
-Lancer la plate-forme avec _vert.x_
-
-	vertx runmod org.entcore~infra~{VERSION_ENTCORE}
-
-Accéder à l'application dans un navigateur à l'URL:
-
-	http://localhost:8090
-
-# Développer
-
-## Configuration
-
-Le fichier de configuration général de la plate-forme est `{ENTCORE_HOME}/infra/src/main/resources/mod.json`
-Pour personnaliser la configuration et éviter les conflits procéder de la manière suivante :
-
-1. Éditer le ficher `{ENTCORE_HOME}/developer.id` avec votre identifiant de développeur `{devid}`.
-   Il doit être exclusivement composé de lettres ([a-z])
-2. Copier le fichier de configuration `{ENTCORE_HOME}/infra/src/main/resources/mod.json`
-   dans le fichier `{ENTCORE_HOME}/infra/src/main/resources/{devid}.mod.json`
-3. Personnaliser le fichier `{devid}.mod.json`
-
-Ent-Core utilisera prioritairement votre fichier de configuration développeur.
-
-## Cycle de vie
-
-Lancer depuis le projet racine :
-
-* `gradle copyMod` : Construit et déploie dans `mods` tous les modules
-* `gradle clean` : Supprime tous les éléments créés par `copyMod`
-* `gradle :{nom_module}:copyMod` : `copyMod` juste pour `{nom_module}`
-* `gradle :{nom_module}:clean` : `clean` juste pour `{nom_module}`
-* `gradle integrationTest` : Éxécute les test d'intégrations
-
-## Débugage
-
-Ajouter la variable d'environement suivante pour debugger sur le port 5000
-
-	export VERTX_OPTS='-Xdebug Xrunjdwp:transport=dt_socket,server=y,suspend=n,address=5000'
+* Une version se publie en poussant le tag correspondant à la `revision` du pom, sans préfixe `v`
+  (`6.16.14-patched`). Sur 6.16.14-patched-dev, le workflow refuse un tag qui ne correspond pas
+  au pom.
+* Un commit qui ne change ni le code ni le build (documentation, README) porte `[skip ci]` dans son
+  message, pour ne pas republier les JARs.
 
 ## Tests de charge
 
-### Description
+Les tests de charge sont exécutés par un conteneur k6, paramétré par les variables d'environnement
+passées au conteneur `load-tester` :
 
-Les tests de charge sont exécutés par un container k6 qui est paramétré via les variables d'environnement passées au container `load-tester`.
+- `ROOT_URL` : URL de l'ENT à appeler
+- `DURATION` : durée du test
+- `VUS` : nombre d'utilisateurs simultanés
+- `NB_USERS` : nombre d'utilisateurs dont les publications servent de jeu de test
+- `DATA_SCHOOL_NAME` : nom de l'école à créer
+- `DATA_ROOT_PATH` : chemin absolu vers les jeux de test (à ne pas modifier)
 
-- `ROOT_URL`, URL de l'ENT à appeler
-- `DURATION`, duration of the test
-- `VUS`, nombre d'utilisateurs concurrents
-- `NB_USERS`, nombre d'utilisateurs dont les posts seront utilisés pour le jeu de test
-- `DATA_SCHOOL_NAME`, nom de l'école à créer
-- `DATA_ROOT_PATH`, chemin absolu vers les jeux de test (ne devrait pas être changé)
-
-### Ajouter un test
-
-Ajouter un fichier js de test dans `tests/src/test/js/stresstest/scenarios/impacted-module/my-scenario.js`
-
-### Lancement
+Pour ajouter un test, créer un fichier JS dans
+`tests/src/test/js/stresstest/scenarios/impacted-module/my-scenario.js`, puis le lancer :
 
 ```shell
 docker compose run --rm load-tester run file:///home/k6/src/scenarios/impacted-module/my-scenario.js
 ```
+
+## Contributeurs
+
+entcore est développé depuis 2013 par les équipes d'**Edifice** (anciennement Open Digital Education
+et WebServices pour l'Éducation), avec des contributions de **CGI**, d'**Atos** et de nombreux
+partenaires. Le fork Open ENT est maintenu par **Pass-Tech**.
+
+Merci aux 95 personnes qui ont contribué au code, par ordre alphabétique :
+
+Agnès Lapeyronnie · Alex Delaveau · Alexandre Hascour · Alice Draillard · Amnay Mokhtari · Anthony Lugan · Anthony Ly · Arnaud Léonard · Aymeric Devriesere · Bassam El Khoury · Bastien Benard · Benjamin Perez · Camille Triat · Camille Wintz · Carole Hermouet · Cédric Torcq · Célia Couiller · Christophe Julien · Clément Creusat · Cyril Moralès · Cyril Verdier · Damien Boissin · Damien Romito Castro · Darya Talanina · David Breyton · David Caudeli · Diane Wakim · Duy-Minh Tran · Enzo · Evane Abner · Fabien Daveine · Flavien Martineau · Gaël Francillette · Gaëtan Rouzies · Grégory Boes · Henri Anaba · Hippolyte Léger · Jean-Christophe Benoit · Jean-Marc Lemaitre · Jeanne du Cray · Jérémy Robertou · Jinhda Douang · Julien Elbaz · Junior Bernard · Justine Muller · Kebir Allade · Lauren Ceccotti · Laurent Potou · Loïc Signoret · Louis Vinet · Lucas Miallet · Lucien Devars du Mayne · Marie Laporte · Marius Estaque · Matthieu Crtd · Matthieu Vogel · Mattox0 · Moustapha Hennawi · Nabil Mansouri · Nikolaï Amosse · Olivier Vigneau · Pascal Saussier · Peter Bannier · Pierre-Benoît Joubert · Quentin Périé · Quentin Picard · Quentin Rollin · Rafik Djedjig · Rémi Landais · Rhita Rahni · Richard Bunel · Romain Gentet · Romuald Coulaud · S. Grenet · Samuel Jollois · Sébastien Dauvergne · Simon Basset · Simon Chaval · Simon Ledunois · Sinthujan Sivanathan · Sofiane Bernoussi-Hazim · Tess Defoucaud · Théo Vogel · Thibaut Fabre · Thomas Coleno · Thomas Escorne · Valentin Mourot · Valentin Peiro · Valentin Vic · Vincent Armentier · Vincent Billard · Vincent Mouge · Yannis Nadreau · Zakaria Bani · Zakaria Kourrida
+
+La liste est tirée de l'historique git (`git shortlog -sn --no-merges`), identités en double
+regroupées et comptes automatiques (CI, Renovate) exclus. Pour y figurer, il suffit de contribuer :
+les demandes de fusion sont les bienvenues.
