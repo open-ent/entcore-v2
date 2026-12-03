@@ -113,6 +113,18 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
 
+      # Garde-fou : le CI publie la version écrite dans le pom, jamais le nom du tag. Sans ce contrôle,
+      # un tag posé sur une vieille branche dont le pom porte déjà le numéro de prod republie l'ancien
+      # code SOUS le numéro de prod et écrase le bon artefact (incident du 02/12 sur rbs et vie-scolaire).
+      # Placé avant la suppression des versions existantes : refuser avant toute destruction.
+      - name: Vérifier que le tag correspond à la version du pom
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if [ "${GITHUB_REF_NAME}" != "${REVISION}" ]; then
+            echo "::error::Le tag « ${GITHUB_REF_NAME} » ne correspond pas à la version du pom « ${REVISION} » : publication refusée (elle écraserait l'artefact ${REVISION} avec un autre code)."
+            exit 1
+          fi
+
       - name: Delete existing package versions to allow re-deployment
         run: |
           python3 << 'PYEOF'
