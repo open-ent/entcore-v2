@@ -5,6 +5,8 @@ on:
     branches:
       - '*-patched'
       - '*-patched-dev'
+    tags:
+      - '*-patched'
   workflow_dispatch:
     inputs:
       entcore_version:
