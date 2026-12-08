@@ -476,7 +476,7 @@ export const NextcloudBrowser = ({ trash = false }: { trash?: boolean }) => {
                       </span>
                     </td>
                     <td className="ws-col-owner">{d.ownerName}</td>
-                    <td className="ws-col-date">{parseDate(d.lastModified?.replace("T", " ").replace(/\.\d+Z?$/, "").replace(/(\d\d:\d\d):(\d\d)/, "$1.$2"))?.toLocaleDateString("fr-FR") ?? ""}</td>
+                    <td className="ws-col-date">{parseDate(d.lastModified?.replace("T", " ").replace(/\.\d+Z?$/, "").replace(/(\d\d:\d\d):(\d\d)/, "$1.$2"))?.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) ?? ""}</td>
                     <td className="ws-col-size">{d.isFolder ? "" : formatSize(d.size)}</td>
                   </tr>
                 ))}
