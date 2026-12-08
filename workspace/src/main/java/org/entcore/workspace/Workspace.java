@@ -155,7 +155,7 @@ public class Workspace extends BaseServer {
 		addController(quotaController);
 
 		// Liste et purge des documents d'un compte, réservées au super-admin (dashboard).
-		addController(new UserDocumentsAdminController(workspaceService));
+		addController(new UserDocumentsAdminController(workspaceService, storage));
 
 		// Expose /workspace/conf/public (renvoie config.publicConf, dont "folder-service").
 		// Sans ce contrôleur, la route renvoie vide -> le front media-library (directive

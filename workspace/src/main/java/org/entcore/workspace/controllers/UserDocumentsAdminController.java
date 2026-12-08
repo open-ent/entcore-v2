@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.entcore.common.folders.ElementQuery;
 import org.entcore.common.folders.impl.DocumentHelper;
+import org.entcore.common.storage.Storage;
 import org.entcore.common.user.DefaultFunctions;
 import org.entcore.common.user.UserInfos;
 import org.entcore.common.user.UserUtils;
@@ -33,9 +34,11 @@ import io.vertx.core.json.JsonObject;
 public class UserDocumentsAdminController extends BaseController {
 
 	private final WorkspaceService workspaceService;
+	private final Storage storage;
 
-	public UserDocumentsAdminController(WorkspaceService workspaceService) {
+	public UserDocumentsAdminController(WorkspaceService workspaceService, Storage storage) {
 		this.workspaceService = workspaceService;
+		this.storage = storage;
 	}
 
 	/**
@@ -86,6 +89,42 @@ public class UserDocumentsAdminController extends BaseController {
 				}
 				renderJson(request, new JsonObject().put("userId", userId).put("files", files)
 						.put("size", size).put("documents", documents));
+			});
+		});
+	}
+
+	/**
+	 * Contenu d'un fichier du compte, pour que le super-admin le consulte depuis la liste. Le
+	 * document doit appartenir au compte : l'identifiant seul ne suffit pas. Toujours servi en
+	 * pièce jointe ; c'est le dashboard qui décide de l'afficher en ligne.
+	 */
+	@Get("/admin/user/:userId/document/:id")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void getUserDocument(final HttpServerRequest request) {
+		final String userId = request.params().get("userId");
+		final String id = request.params().get("id");
+		UserUtils.getUserInfos(eb, request, user -> {
+			if (!isSuperAdmin(user)) { unauthorized(request); return; }
+			final ElementQuery query;
+			try {
+				query = ownedBy(userId);
+			} catch (IllegalArgumentException e) {
+				badRequest(request, e.getMessage());
+				return;
+			}
+			if (StringUtils.isEmpty(id) || id.trim().isEmpty()) { badRequest(request, "document.id.required"); return; }
+			query.setIds(Collections.singletonList(id));
+			workspaceService.findByQuery(query, null, res -> {
+				if (res.failed()) {
+					renderError(request, new JsonObject().put("error", res.cause().getMessage()));
+					return;
+				}
+				final JsonObject doc = res.result().isEmpty() ? null : res.result().getJsonObject(0);
+				final String file = doc == null || !DocumentHelper.isFile(doc) ? null : DocumentHelper.getFileId(doc);
+				if (StringUtils.isEmpty(file)) { notFound(request); return; }
+				log.info("[Workspace] Consultation du document " + id + " de " + userId + " par " + user.getUserId());
+				request.response().putHeader("X-Content-Type-Options", "nosniff");
+				storage.sendFile(file, doc.getString("name"), request, false, DocumentHelper.getMetadata(doc));
 			});
 		});
 	}

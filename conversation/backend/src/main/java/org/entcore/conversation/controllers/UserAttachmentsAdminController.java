@@ -3,6 +3,7 @@
  * côté messagerie, et leur retrait en bloc.
  *
  * - GET    /conversation/admin/user/:userId/attachments -> pièces jointes rattachées au compte
+ * - GET    /conversation/admin/user/:userId/attachment/:attachmentId -> contenu d'une pièce jointe
  * - DELETE /conversation/admin/user/:userId/attachments -> les détache toutes et rend le quota
  *
  * Sécurité sans nouveau workflow : routes AUTHENTICATED puis contrôle manuel de SUPER_ADMIN
@@ -47,6 +48,12 @@ public class UserAttachmentsAdminController extends BaseController {
     static final String TOTAL_QUOTA =
         "SELECT coalesce(sum(um.total_quota), 0)::bigint AS totalquota " +
         "FROM conversation.usermessages um WHERE um.user_id = ?";
+
+    /** La pièce jointe, à condition qu'elle soit rattachée au compte. */
+    static final String GET_ATTACHMENT =
+        "SELECT a.id AS id, a.filename AS filename, a.\"contentType\" AS contenttype, a.size AS size " +
+        "FROM conversation.attachments a WHERE a.id = ? AND EXISTS " +
+        "(SELECT 1 FROM conversation.usermessagesattachments uma WHERE uma.attachment_id = a.id AND uma.user_id = ?)";
 
     static final String DETACH_ATTACHMENTS =
         "DELETE FROM conversation.usermessagesattachments WHERE user_id = ?";
@@ -98,6 +105,38 @@ public class UserAttachmentsAdminController extends BaseController {
                 }
                 renderJson(request, new JsonObject().put("userId", userId).put("files", documents.size())
                         .put("size", size).put("documents", documents));
+            }));
+        });
+    }
+
+    /**
+     * Contenu d'une pièce jointe du compte, pour que le super-admin la consulte depuis la liste.
+     * Toujours servie en pièce jointe ; c'est le dashboard qui décide de l'afficher en ligne.
+     */
+    @Get("admin/user/:userId/attachment/:attachmentId")
+    @SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+    public void getUserAttachment(final HttpServerRequest request) {
+        final String userId = request.params().get("userId");
+        final String attachmentId = request.params().get("attachmentId");
+        UserUtils.getUserInfos(eb, request, user -> {
+            if (!isSuperAdmin(user)) { unauthorized(request); return; }
+            if (isBlank(userId)) { badRequest(request, "user.id.required"); return; }
+            if (isBlank(attachmentId)) { badRequest(request, "attachment.id.required"); return; }
+            sql.prepared(GET_ATTACHMENT, new JsonArray().add(attachmentId).add(userId), SqlResult.validUniqueResultHandler(res -> {
+                if (res.isLeft()) {
+                    renderError(request, new JsonObject().put("error", res.left().getValue()));
+                    return;
+                }
+                final JsonObject attachment = res.right().getValue();
+                if (attachment == null || isBlank(attachment.getString("id"))) { notFound(request); return; }
+                log.info("[Conversation] Consultation de la pièce jointe " + attachmentId + " de " + userId
+                        + " par " + user.getUserId());
+                final JsonObject metadata = new JsonObject()
+                        .put("filename", attachment.getString("filename"))
+                        .put("content-type", attachment.getString("contenttype"))
+                        .put("size", attachment.getLong("size", 0L));
+                request.response().putHeader("X-Content-Type-Options", "nosniff");
+                storage.sendFile(attachment.getString("id"), attachment.getString("filename"), request, false, metadata);
             }));
         });
     }
