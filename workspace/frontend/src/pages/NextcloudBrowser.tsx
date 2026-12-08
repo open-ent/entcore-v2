@@ -32,7 +32,7 @@ import {
   sortSyncDocuments,
   SyncDocument,
 } from "../lib/nextcloud";
-import { nextcloudService } from "../services/nextcloud.service";
+import { nextcloudService, SYNC_FOLDER_PROTECTED } from "../services/nextcloud.service";
 import { workspaceService } from "../services/workspace.service";
 import { useFolders, useFolderStore, useNextcloudList, useNextcloudQuota, useNextcloudUrl, useQuota, useWorkspacePreference } from "../services/queries";
 
@@ -121,8 +121,8 @@ export const NextcloudBrowser = ({ trash = false }: { trash?: boolean }) => {
       setSelected(new Set());
       await refresh();
       return true;
-    } catch {
-      setNotice(t("workspace.react.action.failed"));
+    } catch (e) {
+      setNotice(t(e instanceof Error && e.message === SYNC_FOLDER_PROTECTED ? "workspace.react.nc.syncfolder.protected" : "workspace.react.action.failed"));
       return false;
     } finally {
       setBusy(false);
@@ -190,8 +190,8 @@ export const NextcloudBrowser = ({ trash = false }: { trash?: boolean }) => {
       const copies = await nextcloudService.toWorkspace(userId, "copy", paths);
       if (Array.isArray(copies) && copies.length) setSharing(copies);
       else setNotice(t("workspace.react.action.failed"));
-    } catch {
-      setNotice(t("workspace.react.action.failed"));
+    } catch (e) {
+      setNotice(t(e instanceof Error && e.message === SYNC_FOLDER_PROTECTED ? "workspace.react.nc.syncfolder.protected" : "workspace.react.action.failed"));
     } finally {
       setBusy(false);
     }

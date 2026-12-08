@@ -9,6 +9,14 @@ const params = (name: string, values: string[]) => {
 const root = (userId: string) => `/nextcloud/files/user/${userId}`;
 const xsrf = () => decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? "");
 
+/** Erreur levée quand le serveur refuse (403) d'agir sur le dossier synchronisé, nécessaire aux fonctionnalités NextCloud. */
+export const SYNC_FOLDER_PROTECTED = "sync-folder-protected";
+const refuseSiProtege = async <T>(appel: Promise<T>): Promise<T> => {
+  const res = await appel;
+  if (odeServices.http().latestResponse?.status === 403) throw new Error(SYNC_FOLDER_PROTECTED);
+  return res;
+};
+
 export interface NextcloudQuota {
   used: number;
   total: number;
@@ -43,15 +51,15 @@ export const nextcloudService = {
 
   createFolder: (userId: string, path: string) => odeServices.http().post(`${root(userId)}/create/folder?path=${encodeURIComponent(path)}`),
   move: (userId: string, path: string, destPath: string) =>
-    odeServices.http().put(`${root(userId)}/move?path=${encodeURIComponent(path)}&destPath=${encodeURIComponent(destPath)}`),
-  trash: (userId: string, paths: string[]) => odeServices.http().delete(`${root(userId)}/delete?${params("path", paths)}`),
+    refuseSiProtege(odeServices.http().put(`${root(userId)}/move?path=${encodeURIComponent(path)}&destPath=${encodeURIComponent(destPath)}`)),
+  trash: (userId: string, paths: string[]) => refuseSiProtege(odeServices.http().delete(`${root(userId)}/delete?${params("path", paths)}`)),
   restore: (userId: string, paths: string[]) => odeServices.http().put(`${root(userId)}/restore?${params("path", paths)}`),
   deleteForever: (userId: string, paths: string[]) => odeServices.http().delete(`${root(userId)}/trash/delete-documents?${params("path", paths)}`),
   emptyTrash: (userId: string) => odeServices.http().delete(`${root(userId)}/trash/delete`),
 
   /** NextCloud → espace documentaire (copie ou déplacement) dans le dossier `parentId` (absent = racine). */
   toWorkspace: (userId: string, verb: "copy" | "move", paths: string[], parentId?: string) =>
-    odeServices.http().put<Array<{ _id: string; name: string; eType: "file" | "folder"; owner: string }>>(`${root(userId)}/${verb}/workspace?${params("path", paths)}${parentId ? `&parentId=${encodeURIComponent(parentId)}` : ""}`),
+    refuseSiProtege(odeServices.http().put<Array<{ _id: string; name: string; eType: "file" | "folder"; owner: string }>>(`${root(userId)}/${verb}/workspace?${params("path", paths)}${parentId ? `&parentId=${encodeURIComponent(parentId)}` : ""}`)),
   /** Espace documentaire → NextCloud, dans le dossier NextCloud `parentName` (relatif, absent = racine). */
   fromWorkspace: (userId: string, verb: "copy" | "move", ids: string[], parentName?: string) =>
     odeServices.http().put(`${root(userId)}/workspace/${verb}/cloud?${params("id", ids)}${parentName ? `&parentName=${encodeURIComponent(parentName)}` : ""}`),
