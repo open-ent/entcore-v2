@@ -17,7 +17,9 @@ const COL_CLASS: Record<SortKey, string | undefined> = {
 const kindOf = (e: WorkspaceElement): FileKind | "folder" =>
   e.eType === "folder" ? "folder" : fileKind(e.metadata?.["content-type"]);
 
-const dateOf = (e: WorkspaceElement) => parseDate(e.modified)?.toLocaleDateString("fr-FR") ?? "";
+// Dernière modification : date ET heure. Exemple : « 08/12/2026 14:35 ».
+const dateOf = (e: WorkspaceElement) =>
+  parseDate(e.modified)?.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) ?? "";
 
 /** Vignette servie par le serveur : seules les images en ont une. */
 const thumbnailOf = (e: WorkspaceElement) =>
