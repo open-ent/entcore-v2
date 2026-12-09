@@ -1,5 +1,5 @@
 import { odeServices } from "@open-ent/client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { readFlags } from "../lib/flags";
 import { mergeFolders } from "../lib/lazyFolders";
@@ -9,11 +9,29 @@ import { nextcloudService } from "./nextcloud.service";
 import { TreeName } from "../lib/types";
 import { fetchText, getElement, publishedIds, searchElements, workspaceService } from "./workspace.service";
 
-export const useContent = (tree: TreeName, parentId?: string) =>
-  useQuery({
+/** Taille d'une page chargée depuis le serveur pour les listes très longues (Documents partagés, corbeille). */
+export const SERVER_PAGE_SIZE = 200;
+
+/** Arbres dont la liste est chargée page par page : un compte très partagé peut y avoir des milliers d'éléments. */
+export const isPagedTree = (tree: TreeName) => tree === "shared" || tree === "trash";
+
+/**
+ * Contenu d'un emplacement. Pour « Documents partagés » et la corbeille, le serveur est interrogé page par page
+ * (`SERVER_PAGE_SIZE` éléments) : `hasMore` indique qu'il en reste, `loadMore` charge la page suivante. Les autres arbres sont
+ * chargés d'un bloc, comme avant. `data` reste un tableau à plat, quelle que soit la façon de charger.
+ */
+export const useContent = (tree: TreeName, parentId?: string) => {
+  const paged = isPagedTree(tree);
+  const q = useInfiniteQuery({
     queryKey: ["workspace", "content", tree, parentId ?? null],
-    queryFn: () => workspaceService.listContent(tree, parentId),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      workspaceService.listContent(tree, parentId, paged ? { limit: SERVER_PAGE_SIZE, skip: pageParam } : undefined),
+    getNextPageParam: (last, all) => (paged && last.length >= SERVER_PAGE_SIZE ? all.length * SERVER_PAGE_SIZE : undefined),
   });
+  const data = useMemo(() => q.data?.pages.flat(), [q.data]);
+  return { ...q, data, hasMore: !!q.hasNextPage, loadMore: q.fetchNextPage, loadingMore: q.isFetchingNextPage };
+};
 
 /** Tous les documents d'un arbre, à plat (bandeau de quota : « Voir les fichiers les plus lourds »). */
 export const useAllFiles = (tree: TreeName, enabled: boolean) =>

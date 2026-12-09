@@ -768,8 +768,12 @@ public class WorkspaceController extends BaseController {
 	 * donne faux ; ("shared", null, true) donne faux (l'appelant pagine déjà).
 	 */
 	static boolean doitBornerListe(final String filter, final String id, final boolean paginationFournie) {
-		final boolean filtreVolumineux = "all".equals(filter) || "shared".equals(filter) || "trash".equals(filter);
-		return filtreVolumineux && StringUtils.isEmpty(id) && !paginationFournie;
+		return estFiltreVolumineux(filter) && StringUtils.isEmpty(id) && !paginationFournie;
+	}
+
+	/** Filtres dont la liste peut être très longue : « all », « shared » (Documents partagés) et « trash » (corbeille). */
+	static boolean estFiltreVolumineux(final String filter) {
+		return "all".equals(filter) || "shared".equals(filter) || "trash".equals(filter);
 	}
 
 	private ElementQuery queryFromRequest(HttpServerRequest request, UserInfos user) {
@@ -863,6 +867,11 @@ public class WorkspaceController extends BaseController {
 		// Même risque pour « Documents partagés » (`filter=shared`, `directShared`, `includeall`) et la corbeille (`filter=trash`) :
 		// pour un compte très partagé, la liste entière était chargée d'un coup (tas saturé et redémarrages du launcher en prod le
 		// 09/12/2026, chaque ouverture de « Documents partagés » du compte de démonstration relançait la requête fatale).
+		// Page demandée par l'appelant (limit + skip) : un tri stable est indispensable, sinon deux pages successives pourraient se
+		// recouvrir ou omettre des éléments. Exemple : skip=200&limit=200 renvoie bien les éléments 201 à 400 du même ordre.
+		if (estFiltreVolumineux(filter) && query.getLimit() != null && (query.getSort() == null || query.getSort().isEmpty())) {
+			query.addSort("modified", ElementSort.Desc);
+		}
 		if (doitBornerListe(filter, id, query.getLimit() != null)) {
 			query.setLimit(config.getInteger("documents-all-max", 2000));
 			query.setSkip(0);

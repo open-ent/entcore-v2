@@ -470,6 +470,7 @@
   "workspace.react.create.folder": "Créer un dossier",
   "workspace.react.edit.image": "Modifier l'image",
   "workspace.react.viewer.fullscreen": "Plein écran",
+  "workspace.react.server.more": "Afficher la suite de la liste ({{count}} éléments affichés)",
   "workspace.react.nc.syncfolder.protected": "Ce dossier est nécessaire au fonctionnement de Nextcloud : il ne peut être ni supprimé, ni renommé, ni déplacé.",
   "workspace.react.nc.edit.error": "Impossible d'ouvrir l'éditeur en ligne de ce document.",
   "workspace.react.nc.create.document": "Créer un document",

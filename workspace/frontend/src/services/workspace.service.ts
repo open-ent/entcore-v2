@@ -52,11 +52,11 @@ export const workspaceService = {
    * Contenu d'un emplacement : dossiers ET documents (`includeall`) de l'arbre `tree`, sous `parentId`
    * (absent = racine de l'arbre). Même appel que l'interface AngularJS.
    */
-  listContent: (tree: TreeName, parentId?: string) =>
+  listContent: (tree: TreeName, parentId?: string, page?: { limit: number; skip: number }) =>
     odeServices
       .http()
       .get<WorkspaceElement[]>(
-        `/workspace/documents?${query({ filter: tree, parentId, hierarchical: false, includeall: true, directShared: tree === "shared" && !parentId ? true : undefined })}`,
+        `/workspace/documents?${query({ filter: tree, parentId, hierarchical: false, includeall: true, directShared: tree === "shared" && !parentId ? true : undefined, limit: page?.limit?.toString(), skip: page?.skip?.toString() })}`,
       ),
 
   /**

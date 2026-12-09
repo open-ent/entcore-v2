@@ -23,6 +23,13 @@ public class WorkspaceBorneListeTest {
     }
 
     @Test
+    public void estFiltreVolumineux() {
+        assertTrue(WorkspaceController.estFiltreVolumineux("shared"));
+        assertTrue(WorkspaceController.estFiltreVolumineux("trash"));
+        assertFalse(WorkspaceController.estFiltreVolumineux("owner"));
+    }
+
+    @Test
     public void unIdentifiantOuUnePaginationFournisDesactiveLaBorne() {
         assertFalse(WorkspaceController.doitBornerListe("shared", "abc", false));
         assertFalse(WorkspaceController.doitBornerListe("shared", null, true));

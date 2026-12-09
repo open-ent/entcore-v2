@@ -998,6 +998,18 @@ export const Browser = () => {
                 paused={moving}
                 onMore={() => setShown((n) => n + PAGE_SIZE)}
               />
+              {!heaviest && !query && content.hasMore && elements.length - visible.length <= 0 && (
+                <div className="text-center my-16" data-server-more>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    disabled={content.loadingMore}
+                    onClick={() => void content.loadMore()}
+                  >
+                    {t("workspace.react.server.more", { count: elements.length })}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </main>
