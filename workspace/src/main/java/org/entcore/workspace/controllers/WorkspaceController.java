@@ -9,6 +9,8 @@ import static org.entcore.common.http.response.DefaultResponseHandler.defaultRes
 import static org.entcore.common.user.UserUtils.getAuthenticatedUserInfos;
 import static org.entcore.common.user.UserUtils.getUserInfos;
 
+import io.vertx.core.AsyncResult;
+import io.vertx.core.Handler;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -1328,11 +1330,51 @@ public class WorkspaceController extends BaseController {
 				if (includeall != null && "true".equals(includeall)) {
 					query.setType(null);
 				}
-				workspaceService.findByQuery(query, user, asyncArrayResponseHandler(request));
+				final Handler<AsyncResult<JsonArray>> reponse = asyncArrayResponseHandler(request);
+				final String filtre = getOrElse(request.params().get("filter"), "owner", false);
+				if (estFiltreVolumineux(filtre) && StringUtils.isEmpty(request.params().get("id"))) {
+					// Les listes de partage (une entrée par groupe, ~1 Mo par document) sont réduites avant l'envoi.
+					final List<String> groupes = user.getGroupsIds() == null ? new ArrayList<>() : user.getGroupsIds();
+					workspaceService.findByQuery(query, user, ev -> {
+						if (ev.succeeded()) compacterPartages(ev.result(), user.getUserId(), groupes);
+						reponse.handle(ev);
+					});
+				} else {
+					workspaceService.findByQuery(query, user, reponse);
+				}
 			} else {
 				unauthorized(request);
 			}
 		});
+	}
+
+	/**
+	 * Réduit, dans une liste de documents, `shared` et `inheritedShares` aux entrées de l'usager et de ses groupes (seules lues
+	 * par l'interface pour calculer les droits). Si aucune entrée ne le concerne mais que le document est partagé, la première est
+	 * conservée pour que « partagé » reste vrai. Exemple : 736 groupes dont le sien → 1 entrée ; 736 groupes sans le sien → 1 entrée
+	 * (la première) ; liste vide → inchangée.
+	 */
+	static void compacterPartages(final JsonArray documents, final String userId, final List<String> groupes) {
+		if (documents == null) return;
+		for (int i = 0; i < documents.size(); i++) {
+			final JsonObject doc = documents.getJsonObject(i);
+			if (doc == null) continue;
+			for (final String cle : new String[]{"shared", "inheritedShares"}) {
+				final JsonArray liste = doc.getJsonArray(cle);
+				if (liste == null || liste.size() <= 1) continue;
+				final JsonArray gardees = new JsonArray();
+				for (int j = 0; j < liste.size(); j++) {
+					final JsonObject e = liste.getJsonObject(j);
+					if (e == null) continue;
+					if ((userId != null && userId.equals(e.getString("userId")))
+							|| (e.getString("groupId") != null && groupes.contains(e.getString("groupId")))) {
+						gardees.add(e);
+					}
+				}
+				if (gardees.isEmpty()) gardees.add(liste.getValue(0));
+				doc.put(cle, gardees);
+			}
+		}
 	}
 
 	private void list(Message<JsonObject> message) {
