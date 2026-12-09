@@ -1333,8 +1333,10 @@ public class WorkspaceController extends BaseController {
 				final Handler<AsyncResult<JsonArray>> reponse = asyncArrayResponseHandler(request);
 				final String filtre = getOrElse(request.params().get("filter"), "owner", false);
 				if (estFiltreVolumineux(filtre) && StringUtils.isEmpty(request.params().get("id"))) {
-					// Les listes de partage (une entrée par groupe, ~1 Mo par document) sont réduites avant l'envoi.
+					// Les listes de partage (une entrée par groupe, ~1 Mo par document) sont réduites ; la réduction en Java reste en filet de sécurité.
 					final List<String> groupes = user.getGroupsIds() == null ? new ArrayList<>() : user.getGroupsIds();
+					// Réduction dès MongoDB (rien à transporter ni à charger en mémoire pour les groupes qui ne concernent pas l'usager).
+					query.setCompactShares(user.getUserId(), groupes);
 					workspaceService.findByQuery(query, user, ev -> {
 						if (ev.succeeded()) compacterPartages(ev.result(), user.getUserId(), groupes);
 						reponse.handle(ev);

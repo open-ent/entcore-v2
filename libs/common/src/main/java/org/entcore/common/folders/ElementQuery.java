@@ -31,6 +31,8 @@ public class ElementQuery {
 	private Boolean hierarchical;
 	private Collection<String> ids;
 	private Set<String> projection;
+	private String compactSharesUserId;
+	private List<String> compactSharesGroupIds;
 	private Set<String> visibilitiesOr;
 	private Set<String> visibilitiesIn;
 	private Set<String> visibilitiesNotIn;
@@ -210,6 +212,26 @@ public class ElementQuery {
 
 	public Set<String> getProjection() {
 		return projection;
+	}
+
+	/**
+	 * Demande à MongoDB de ne renvoyer, dans `shared` et `inheritedShares`, que les entrées de l'usager et de ses groupes
+	 * (la première entrée est gardée si aucune ne le concerne, pour que « partagé » reste vrai). Évite de transporter une
+	 * entrée par groupe et par document (~1 Mo par document partagé à tout un établissement). Sans effet sur les autres
+	 * requêtes : à n'activer que pour des listes dont l'appelant n'a besoin que des droits de l'usager.
+	 * Exemple : setCompactShares("u1", ["g1","g2"]) sur un document partagé à 736 groupes dont g2 → 1 entrée (g2).
+	 */
+	public void setCompactShares(String userId, Collection<String> groupIds) {
+		this.compactSharesUserId = userId;
+		this.compactSharesGroupIds = groupIds == null ? new ArrayList<String>() : new ArrayList<String>(groupIds);
+	}
+
+	public String getCompactSharesUserId() {
+		return compactSharesUserId;
+	}
+
+	public List<String> getCompactSharesGroupIds() {
+		return compactSharesGroupIds;
 	}
 
 	public List<Map.Entry<String, ElementSort>> getSort() {

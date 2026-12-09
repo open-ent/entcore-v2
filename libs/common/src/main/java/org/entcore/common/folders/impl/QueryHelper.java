@@ -166,6 +166,9 @@ public class QueryHelper {
 			if (query.getProjection() != null && !query.getProjection().isEmpty()) {
 				builder.withProjections(query.getProjection());
 			}
+			if (query.getCompactSharesUserId() != null) {
+				builder.withCompactShares(query.getCompactSharesUserId(), query.getCompactSharesGroupIds());
+			}
 			if (query.getSort() != null && !query.getSort().isEmpty()) {
 				builder.withSorts(query.getSort());
 			}
@@ -238,6 +241,43 @@ public class QueryHelper {
 				mongoProjections.put(p, 1);
 			}
 			return this;
+		}
+
+		/**
+		 * Remplace, dans la projection, `shared` et `inheritedShares` par une expression MongoDB (>= 4.4) qui ne garde que les
+		 * entrées de l'usager et de ses groupes. À appeler APRÈS withProjections ; sans effet si ces champs ne sont pas projetés.
+		 */
+		public DocumentQueryBuilder withCompactShares(final String userId, final List<String> groupIds) {
+			if (mongoProjections == null) return this;
+			final JsonObject projections = mongoProjections.copy();
+			for (final String champ : new String[]{"shared", "inheritedShares"}) {
+				if (projections.containsKey(champ)) {
+					projections.put(champ, compactSharesExpression(champ, userId, groupIds));
+				}
+			}
+			mongoProjections = projections;
+			return this;
+		}
+
+		/**
+		 * Expression de projection : les entrées de `champ` dont userId ou groupId est celui de l'usager ou l'un de ses groupes ;
+		 * à défaut la première entrée ; liste vide si le champ est absent ou vide.
+		 */
+		static JsonObject compactSharesExpression(final String champ, final String userId, final List<String> groupIds) {
+			final JsonArray groupes = new JsonArray();
+			if (groupIds != null) groupIds.forEach(groupes::add);
+			final JsonObject source = new JsonObject().put("$ifNull", new JsonArray().add("$" + champ).add(new JsonArray()));
+			final JsonObject cond = new JsonObject().put("$or", new JsonArray()
+					.add(new JsonObject().put("$eq", new JsonArray().add("$$s.userId").add(userId)))
+					.add(new JsonObject().put("$in", new JsonArray().add("$$s.groupId").add(groupes))));
+			final JsonObject mine = new JsonObject().put("$filter", new JsonObject()
+					.put("input", source).put("as", "s").put("cond", cond));
+			return new JsonObject().put("$let", new JsonObject()
+					.put("vars", new JsonObject().put("mine", mine))
+					.put("in", new JsonObject().put("$cond", new JsonArray()
+							.add(new JsonObject().put("$gt", new JsonArray().add(new JsonObject().put("$size", "$$mine")).add(0)))
+							.add("$$mine")
+							.add(new JsonObject().put("$slice", new JsonArray().add(source).add(1))))));
 		}
 
 		public DocumentQueryBuilder withSorts(List<Map.Entry<String, ElementSort>> sorts) {
