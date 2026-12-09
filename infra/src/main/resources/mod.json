@@ -5,7 +5,6 @@
   "auto-redeploy": false,
   "path-prefix": "infra",
   "neo4jConfig" : {
-    "server-uri": "http://localhost:17474/db/data/",
-    "legacy-indexes" : [{ "for" : "node", "name" : "node_auto_index", "type" : "fulltext" }]
+    "server-uri": "http://localhost:17474/db/data/"
   }
 }
