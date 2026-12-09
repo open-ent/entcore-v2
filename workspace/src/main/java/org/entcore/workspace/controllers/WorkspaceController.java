@@ -762,6 +762,16 @@ public class WorkspaceController extends BaseController {
 		});
 	}
 
+	/**
+	 * Vrai si la liste demandée doit être bornée aux éléments les plus récents : filtres « all », « shared » et « trash », sans
+	 * identifiant précis ni pagination fournie par l'appelant. Exemple : ("shared", null, false) donne vrai ; ("owner", null, false)
+	 * donne faux ; ("shared", null, true) donne faux (l'appelant pagine déjà).
+	 */
+	static boolean doitBornerListe(final String filter, final String id, final boolean paginationFournie) {
+		final boolean filtreVolumineux = "all".equals(filter) || "shared".equals(filter) || "trash".equals(filter);
+		return filtreVolumineux && StringUtils.isEmpty(id) && !paginationFournie;
+	}
+
 	private ElementQuery queryFromRequest(HttpServerRequest request, UserInfos user) {
 		final String parentId = getOrElse(request.params().get("parentId"), request.params().get("folder"), false);
 		final String ancestorId = request.params().get("ancestorId");
@@ -850,7 +860,10 @@ public class WorkspaceController extends BaseController {
 		// l'usager — les siens, les partagés, la corbeille, toutes applications — en un seul tableau
 		// sérialisé sur la boucle d'événements. Pour un usager très partagé, cela a saturé le tas du
 		// launcher (OOM en prod le 02/12/2026). On borne aux plus récemment modifiés.
-		if ("all".equals(filter) && StringUtils.isEmpty(id) && query.getLimit() == null) {
+		// Même risque pour « Documents partagés » (`filter=shared`, `directShared`, `includeall`) et la corbeille (`filter=trash`) :
+		// pour un compte très partagé, la liste entière était chargée d'un coup (tas saturé et redémarrages du launcher en prod le
+		// 09/12/2026, chaque ouverture de « Documents partagés » du compte de démonstration relançait la requête fatale).
+		if (doitBornerListe(filter, id, query.getLimit() != null)) {
 			query.setLimit(config.getInteger("documents-all-max", 2000));
 			query.setSkip(0);
 			if (query.getSort() == null || query.getSort().isEmpty()) {
