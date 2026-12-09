@@ -875,7 +875,9 @@ public class WorkspaceController extends BaseController {
 			query.addSort("modified", ElementSort.Desc);
 		}
 		if (doitBornerListe(filter, id, query.getLimit() != null)) {
-			query.setLimit(config.getInteger("documents-all-max", 2000));
+			// Borne de sécurité d'un appel non paginé (les écrans paginent par 200). Exemple : 500 éléments ≈ 1 Mo contre
+			// 3,9 Mo pour 2000 ; réglable par la clé « documents-all-max » du module.
+			query.setLimit(config.getInteger("documents-all-max", 500));
 			query.setSkip(0);
 			if (query.getSort() == null || query.getSort().isEmpty()) {
 				query.addSort("modified", ElementSort.Desc);
