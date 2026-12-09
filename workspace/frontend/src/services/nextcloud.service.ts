@@ -11,9 +11,17 @@ const xsrf = () => decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=
 
 /** Erreur levée quand le serveur refuse (403) d'agir sur le dossier synchronisé, nécessaire aux fonctionnalités NextCloud. */
 export const SYNC_FOLDER_PROTECTED = "sync-folder-protected";
-const refuseSiProtege = async <T>(appel: Promise<T>): Promise<T> => {
-  const res = await appel;
-  if (odeServices.http().latestResponse?.status === 403) throw new Error(SYNC_FOLDER_PROTECTED);
+/** Le client HTTP lève une exception sur un 403 : le statut est donc lu aussi bien après un succès qu'après un échec. */
+export const refuseSiProtege = async <T>(appel: Promise<T>): Promise<T> => {
+  const protege = () => odeServices.http().latestResponse?.status === 403;
+  let res: T;
+  try {
+    res = await appel;
+  } catch (e) {
+    if (protege()) throw new Error(SYNC_FOLDER_PROTECTED);
+    throw e;
+  }
+  if (protege()) throw new Error(SYNC_FOLDER_PROTECTED);
   return res;
 };
 
