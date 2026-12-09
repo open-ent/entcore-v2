@@ -1006,7 +1006,7 @@ export const Browser = () => {
                     disabled={content.loadingMore}
                     onClick={() => void content.loadMore()}
                   >
-                    {t("workspace.react.server.more", { count: elements.length })}
+                    {t("workspace.react.server.more")}
                   </button>
                 </div>
               )}

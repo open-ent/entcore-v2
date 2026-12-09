@@ -469,7 +469,7 @@
   "workspace.react.create.folder": "Create a folder",
   "workspace.react.edit.image": "Edit image",
   "workspace.react.viewer.fullscreen": "Full screen",
-  "workspace.react.server.more": "Show more of the list ({{count}} items shown)",
+  "workspace.react.server.more": "Show more of the list",
   "workspace.react.nc.syncfolder.protected": "This folder is required for Nextcloud to work: it cannot be deleted, renamed or moved.",
   "workspace.react.nc.edit.error": "The online editor could not be opened for this document.",
   "workspace.react.nc.create.document": "Create a document",
