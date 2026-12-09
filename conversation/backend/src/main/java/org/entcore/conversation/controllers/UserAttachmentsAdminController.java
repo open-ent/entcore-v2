@@ -5,6 +5,7 @@
  * - GET    /conversation/admin/user/:userId/attachments -> pièces jointes rattachées au compte
  * - GET    /conversation/admin/user/:userId/attachment/:attachmentId -> contenu d'une pièce jointe
  * - DELETE /conversation/admin/user/:userId/attachments -> les détache toutes et rend le quota
+ * - POST   /conversation/admin/user/:userId/attachments/delete -> détache celles désignées
  *
  * Sécurité sans nouveau workflow : routes AUTHENTICATED puis contrôle manuel de SUPER_ADMIN
  * (même parti pris que le pendant côté espace documentaire, UserDocumentsAdminController).
@@ -13,10 +14,12 @@ package org.entcore.conversation.controllers;
 
 import fr.wseduc.rs.Delete;
 import fr.wseduc.rs.Get;
+import fr.wseduc.rs.Post;
 import fr.wseduc.security.ActionType;
 import fr.wseduc.security.SecuredAction;
 import fr.wseduc.webutils.Either;
 import fr.wseduc.webutils.http.BaseController;
+import fr.wseduc.webutils.request.RequestUtils;
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.json.JsonArray;
@@ -54,6 +57,22 @@ public class UserAttachmentsAdminController extends BaseController {
         "SELECT a.id AS id, a.filename AS filename, a.\"contentType\" AS contenttype, a.size AS size " +
         "FROM conversation.attachments a WHERE a.id = ? AND EXISTS " +
         "(SELECT 1 FROM conversation.usermessagesattachments uma WHERE uma.attachment_id = a.id AND uma.user_id = ?)";
+
+    /** Une pièce jointe d'un message du compte : ce qu'elle lui coûte, s'il l'a bien. */
+    static final String MEASURE_LINK =
+        "SELECT a.id AS id, a.size AS size FROM conversation.usermessagesattachments uma " +
+        "JOIN conversation.attachments a ON a.id = uma.attachment_id " +
+        "WHERE uma.user_id = ? AND uma.message_id = ? AND uma.attachment_id = ?";
+
+    /** Même calcul que le retrait d'une pièce jointe par l'usager, borné à zéro. */
+    static final String RELEASE_LINK_QUOTA =
+        "UPDATE conversation.usermessages um SET total_quota = GREATEST(um.total_quota - a.size, 0) " +
+        "FROM conversation.attachments a WHERE um.user_id = ? AND um.message_id = ? AND a.id = ? " +
+        "AND EXISTS (SELECT 1 FROM conversation.usermessagesattachments uma " +
+        "WHERE uma.user_id = um.user_id AND uma.message_id = um.message_id AND uma.attachment_id = a.id)";
+
+    static final String DETACH_LINK =
+        "DELETE FROM conversation.usermessagesattachments WHERE user_id = ? AND message_id = ? AND attachment_id = ?";
 
     static final String DETACH_ATTACHMENTS =
         "DELETE FROM conversation.usermessagesattachments WHERE user_id = ?";
@@ -183,6 +202,66 @@ public class UserAttachmentsAdminController extends BaseController {
                 if (freed == 0L) { renderJson(request, body); return; }
                 updateUserQuota(userId, -freed, v -> renderJson(request, body));
             }));
+        });
+    }
+
+    /**
+     * Retire les pièces jointes désignées des messages du compte, comme le ferait l'usager :
+     * le message reste, sans ce fichier ; les autres destinataires gardent le leur. Corps :
+     * `{ "items": [ { "messageId": "…", "attachmentId": "…" } ] }`.
+     */
+    @Post("admin/user/:userId/attachments/delete")
+    @SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+    public void deleteSelectedAttachments(final HttpServerRequest request) {
+        final String userId = request.params().get("userId");
+        UserUtils.getUserInfos(eb, request, user -> {
+            if (!isSuperAdmin(user)) { unauthorized(request); return; }
+            if (isBlank(userId)) { badRequest(request, "user.id.required"); return; }
+            RequestUtils.bodyToJson(request, body -> {
+                final JsonArray items = body == null ? null : body.getJsonArray("items");
+                final SqlStatementsBuilder builder = new SqlStatementsBuilder();
+                int count = 0;
+                if (items != null) {
+                    for (Object o : items) {
+                        if (!(o instanceof JsonObject)) continue;
+                        final String messageId = ((JsonObject) o).getString("messageId");
+                        final String attachmentId = ((JsonObject) o).getString("attachmentId");
+                        if (isBlank(messageId) || isBlank(attachmentId)) continue;
+                        final JsonArray params = new JsonArray().add(userId).add(messageId).add(attachmentId);
+                        builder.prepared(MEASURE_LINK, params);
+                        builder.prepared(RELEASE_LINK_QUOTA, params);
+                        builder.prepared(DETACH_LINK, params);
+                        count++;
+                    }
+                }
+                if (count == 0) { badRequest(request, "items.required"); return; }
+                sql.transaction(builder.build(), SqlResult.validResultsHandler(res -> {
+                    if (res.isLeft()) {
+                        log.error("[Conversation] Retrait de pièces jointes de " + userId + " par "
+                                + user.getUserId() + " en échec : " + res.left().getValue());
+                        renderError(request, new JsonObject().put("error", res.left().getValue()));
+                        return;
+                    }
+                    final JsonArray results = res.right().getValue();
+                    final JsonArray attachmentIds = new JsonArray();
+                    long freed = 0L;
+                    int files = 0;
+                    for (int i = 0; i < results.size(); i += 3) {
+                        for (Object row : results.getJsonArray(i)) {
+                            final JsonObject measured = (JsonObject) row;
+                            files++;
+                            freed += measured.getLong("size", 0L);
+                            if (!attachmentIds.contains(measured.getString("id"))) attachmentIds.add(measured.getString("id"));
+                        }
+                    }
+                    log.info("[Conversation] Retrait de pièces jointes de " + userId + " par " + user.getUserId()
+                            + " : " + files + " pièce(s) jointe(s), " + freed + " octet(s)");
+                    removeOrphans(attachmentIds);
+                    final JsonObject reply = new JsonObject().put("userId", userId).put("files", files).put("size", freed);
+                    if (freed == 0L) { renderJson(request, reply); return; }
+                    updateUserQuota(userId, -freed, v -> renderJson(request, reply));
+                }));
+            });
         });
     }
 

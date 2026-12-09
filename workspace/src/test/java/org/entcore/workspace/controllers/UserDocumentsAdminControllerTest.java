@@ -3,10 +3,15 @@ package org.entcore.workspace.controllers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 
 import org.entcore.common.folders.ElementQuery;
 import org.junit.Test;
+
+import io.vertx.core.json.JsonArray;
+import io.vertx.core.json.JsonObject;
 
 public class UserDocumentsAdminControllerTest {
 
@@ -30,5 +35,14 @@ public class UserDocumentsAdminControllerTest {
 				assertEquals("user.id.required", expected.getMessage());
 			}
 		}
+	}
+
+	/** Une sélection vide ou mal formée ne doit jamais retomber sur « tous les documents ». */
+	@Test
+	public void laSelectionNeGardeQueDesIdentifiantsNonVides() {
+		assertEquals(Collections.emptySet(), UserDocumentsAdminController.selectedIds(null));
+		assertEquals(Collections.emptySet(), UserDocumentsAdminController.selectedIds(new JsonObject()));
+		final JsonObject body = new JsonObject().put("ids", new JsonArray().add("a").add("").add("  ").add(3).add("b").add("a"));
+		assertEquals(new HashSet<>(Arrays.asList("a", "b")), UserDocumentsAdminController.selectedIds(body));
 	}
 }
