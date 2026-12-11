@@ -177,6 +177,11 @@ public class Auth extends BaseServer {
 		impersonationController.setImpersonationService(new DefaultImpersonationService());
 		addController(impersonationController);
 
+		// Démonstration : entrée par le lien personnel reçu après une demande de découverte.
+		final DemoAccessController demoAccessController = new DemoAccessController();
+		demoAccessController.setEventStore(eventStore);
+		addController(demoAccessController);
+
 		final ConfigurationController configurationController = new ConfigurationController();
 		configurationController.setConfigurationService(new DefaultConfigurationService());
 		addController(configurationController);
