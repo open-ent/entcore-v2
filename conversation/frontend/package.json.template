@@ -92,7 +92,9 @@
       "@open-ent/bootstrap": "2.5.30-patched",
       "@open-ent/client": "2.5.30-patched",
       "@open-ent/utilities": "2.5.30-patched",
-      "@open-ent/tiptap-extensions": "2.5.30-patched"
+      "@open-ent/tiptap-extensions": "2.5.30-patched",
+      "@tiptap/core": "2.11.0",
+      "@tiptap/pm": "2.11.0"
     }
   },
   "nx": {}
