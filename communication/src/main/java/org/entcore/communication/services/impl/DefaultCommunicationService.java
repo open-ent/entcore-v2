@@ -276,6 +276,9 @@ public class DefaultCommunicationService implements CommunicationService {
 							"WITH g " +
 							"MATCH (g)<-[:IN]-(u:User) " +
 							"MERGE " + createRelationship +
+							// Comme setCommunicationRules : un membre sans autre lien de communication
+							// n'est pas « Visible », et le partage (checkMembers) l'écarte sans erreur.
+							"SET u:Visible " +
 							"RETURN COUNT(*) as number ";
 			JsonObject params = new JsonObject().put("groupId", groupId).put("direction", direction.name());
 			neo4j.execute(query, params, validUniqueResultHandler(handler));
@@ -313,7 +316,8 @@ public class DefaultCommunicationService implements CommunicationService {
 									"SET g.users = $direction " +
 									"WITH g " +
 									"MATCH (g)<-[:IN]-(u:User) " +
-									"MERGE " + createRelationship;
+									"MERGE " + createRelationship +
+									"SET u:Visible ";
 					sb.add(query, new JsonObject().put("groupId", groupId).put("direction", direction.name()));
 				}
 			});
@@ -397,6 +401,7 @@ public class DefaultCommunicationService implements CommunicationService {
 				"MATCH (g:Group { id : $groupId})<-[:IN]-(u:User)<-[:RELATED]-(s:User) " +
 						"SET g.relativeCommuniqueStudent = $direction " +
 						"MERGE " + createRelationship +
+						"SET u:Visible, s:Visible " +
 						"RETURN COUNT(*) as number ";
 		JsonObject params = new JsonObject().put("groupId", groupId).put("direction", direction.name());
 		neo4j.execute(query, params, validUniqueResultHandler(handler));
