@@ -1172,7 +1172,7 @@ public class DefaultUserService implements UserService {
 			params.put("expectedTypes", expectedTypes);
 		}
 
-		query.append(", cpg<-[:IN]-(u:User) ")
+		query.append(", (cpg)<-[:IN]-(u:User) ")
 				.append(filter);
 
 		if (fields.contains("administrativeStructure")) {

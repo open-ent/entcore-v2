@@ -262,13 +262,13 @@ public class DefaultCommunicationService implements CommunicationService {
 			String createRelationship;
 			switch (direction) {
 				case INCOMING:
-					createRelationship = "g<-[:COMMUNIQUE { source: 'MANUAL'}]-u ";
+					createRelationship = "(g)<-[:COMMUNIQUE { source: 'MANUAL'}]-(u) ";
 					break;
 				case OUTGOING:
-					createRelationship = "g-[:COMMUNIQUE { source: 'MANUAL'}]->u ";
+					createRelationship = "(g)-[:COMMUNIQUE { source: 'MANUAL'}]->(u) ";
 					break;
 				default:
-					createRelationship = "g<-[:COMMUNIQUE { source: 'MANUAL'}]-u, g-[:COMMUNIQUE { source: 'MANUAL'}]->u ";
+					createRelationship = "(g)<-[:COMMUNIQUE { source: 'MANUAL'}]-(u) MERGE (g)-[:COMMUNIQUE { source: 'MANUAL'}]->(u) ";
 			}
 			String query =
 					"MATCH (g:Group { id : $groupId}) " +
@@ -299,13 +299,13 @@ public class DefaultCommunicationService implements CommunicationService {
 
 					switch (direction) {
 						case INCOMING:
-							createRelationship = "g<-[:COMMUNIQUE { source: 'MANUAL'}]-u ";
+							createRelationship = "(g)<-[:COMMUNIQUE { source: 'MANUAL'}]-(u) ";
 							break;
 						case OUTGOING:
-							createRelationship = "g-[:COMMUNIQUE { source: 'MANUAL'}]->u ";
+							createRelationship = "(g)-[:COMMUNIQUE { source: 'MANUAL'}]->(u) ";
 							break;
 						default:
-							createRelationship = "g<-[:COMMUNIQUE { source: 'MANUAL'}]-u, g-[:COMMUNIQUE { source: 'MANUAL'}]->u ";
+							createRelationship = "(g)<-[:COMMUNIQUE { source: 'MANUAL'}]-(u) MERGE (g)-[:COMMUNIQUE { source: 'MANUAL'}]->(u) ";
 							break;
 					}
 					String query =
@@ -333,15 +333,15 @@ public class DefaultCommunicationService implements CommunicationService {
 				handler.handle(new Either.Right<>(new JsonObject().put("number", 0)));
 				return;    // Nothing more to do.
 			case INCOMING:
-				relationship = "g<-[r:COMMUNIQUE]-(u:User) ";
+				relationship = "(g)<-[r:COMMUNIQUE]-(u:User) ";
 				set = "SET g.users = CASE WHEN g.users = 'INCOMING' THEN null ELSE 'OUTGOING' END ";
 				break;
 			case OUTGOING:
-				relationship = "g-[r:COMMUNIQUE]->(u:User) ";
+				relationship = "(g)-[r:COMMUNIQUE]->(u:User) ";
 				set = "SET g.users = CASE WHEN g.users = 'OUTGOING' THEN null ELSE 'INCOMING' END ";
 				break;
 			default:
-				relationship = "g-[r:COMMUNIQUE]-(u:User) ";
+				relationship = "(g)-[r:COMMUNIQUE]-(u:User) ";
 				set = "REMOVE g.users ";
 		}
 		String query =
@@ -385,13 +385,13 @@ public class DefaultCommunicationService implements CommunicationService {
 		String createRelationship;
 		switch (direction) {
 			case INCOMING:
-				createRelationship = "u<-[:COMMUNIQUE_DIRECT]-s ";
+				createRelationship = "(u)<-[:COMMUNIQUE_DIRECT]-(s) ";
 				break;
 			case OUTGOING:
-				createRelationship = "u-[:COMMUNIQUE_DIRECT]->s ";
+				createRelationship = "(u)-[:COMMUNIQUE_DIRECT]->(s) ";
 				break;
 			default:
-				createRelationship = "u<-[:COMMUNIQUE_DIRECT]-s, u-[:COMMUNIQUE_DIRECT]->s ";
+				createRelationship = "(u)<-[:COMMUNIQUE_DIRECT]-(s) MERGE (u)-[:COMMUNIQUE_DIRECT]->(s) ";
 		}
 		String query =
 				"MATCH (g:Group { id : $groupId})<-[:IN]-(u:User)<-[:RELATED]-(s:User) " +
@@ -409,17 +409,17 @@ public class DefaultCommunicationService implements CommunicationService {
 		String set;
 		switch (direction) {
 			case INCOMING:
-				relationship = "g<-[:IN]-(u:User)<-[r:COMMUNIQUE_DIRECT]-(s:User) ";
+				relationship = "(g)<-[:IN]-(u:User)<-[r:COMMUNIQUE_DIRECT]-(s:User) ";
 				set = "SET g.relativeCommuniqueStudent = " +
 						"CASE WHEN g.relativeCommuniqueStudent = 'INCOMING' THEN null ELSE 'OUTGOING' END ";
 				break;
 			case OUTGOING:
-				relationship = "g<-[:IN]-(u:User)-[r:COMMUNIQUE_DIRECT]->(s:User) ";
+				relationship = "(g)<-[:IN]-(u:User)-[r:COMMUNIQUE_DIRECT]->(s:User) ";
 				set = "SET g.relativeCommuniqueStudent = " +
 						"CASE WHEN g.relativeCommuniqueStudent = 'OUTGOING' THEN null ELSE 'INCOMING' END ";
 				break;
 			default:
-				relationship = "g<-[:IN]-(u:User)-[r:COMMUNIQUE_DIRECT]-(s:User) ";
+				relationship = "(g)<-[:IN]-(u:User)-[r:COMMUNIQUE_DIRECT]-(s:User) ";
 				set = "REMOVE g.relativeCommuniqueStudent ";
 		}
 		String query =
