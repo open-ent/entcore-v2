@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Démonstration — ENT Scolaire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Onest:wght@400;500;600;700;800&display=swap">
+<style>
+/* Mêmes jetons que la vitrine /discover (portal-mui, discover-fr.html) : on arrive ici depuis
+   le courriel de la vitrine, la page doit en garder l'allure. */
+:root{
+  --ink:#15223d; --ink-2:#48526c; --ink-3:#7e879c;
+  --soft:#f4f7fc; --blue:#2160d8; --blue-soft:#e8effc;
+  --accent:#ff6a3d; --accent-d:#e9522a;
+  --line:#e5ebf4; --line-2:#d6deec;
+  --r-lg:22px; --r-sm:10px;
+  --shadow:0 2px 4px rgba(20,35,65,.04),0 8px 24px rgba(20,35,65,.06);
+  --maxw:1200px;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; display:flex; flex-direction:column;
+  font-family:'Onest',-apple-system,system-ui,sans-serif;
+  color:var(--ink); background:var(--soft); font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased; letter-spacing:-0.011em;
+}
+h1{font-family:'Space Grotesk','Onest',sans-serif; margin:0; letter-spacing:-0.03em; line-height:1.1; font-weight:700;}
+p{margin:0;}
+a{color:inherit;}
+.wrap{width:100%; max-width:560px; margin:0 auto; padding:0 24px;}
+
+.nav{background:#fff; border-bottom:1px solid var(--line);}
+.nav-in{display:flex; align-items:center; height:68px; max-width:var(--maxw); margin:0 auto; padding:0 24px;}
+.logo{display:flex; align-items:center; gap:11px; text-decoration:none; font-family:'Space Grotesk'; font-weight:700; font-size:19px; letter-spacing:-0.03em; color:var(--ink);}
+.logo img{width:34px; height:34px; object-fit:contain; display:block;}
+
+main.wrap{flex:1; padding:64px 24px;}
+.sec-head{text-align:center; margin:0 auto 28px;}
+.tagline{font-size:13.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--accent-d);}
+.sec-head h1{font-size:32px; margin:12px 0 0;}
+.sec-head p{font-size:16.5px; color:var(--ink-2); margin-top:14px;}
+
+.card{
+  background:#fff; border:1px solid var(--line); border-radius:var(--r-lg);
+  padding:28px; box-shadow:var(--shadow);
+  display:flex; flex-direction:column; gap:18px;
+}
+.notice{
+  display:flex; gap:12px; align-items:flex-start;
+  background:var(--blue-soft); border-radius:var(--r-sm); padding:14px 16px;
+  color:var(--ink-2); font-size:14.5px;
+}
+.notice svg{flex:none; margin-top:2px; color:var(--blue);}
+.notice b{color:var(--ink);}
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:9px; border:0; cursor:pointer;
+  font-family:inherit; font-size:16px; font-weight:700; padding:15px 24px; border-radius:12px;
+  text-decoration:none; letter-spacing:-0.01em;
+  transition:transform .15s, box-shadow .15s, background .15s;
+}
+.btn.primary{background:var(--accent); color:#fff; box-shadow:0 6px 18px -5px rgba(255,106,61,.55);}
+.btn.primary:hover{transform:translateY(-2px); box-shadow:0 10px 26px -6px rgba(255,106,61,.6);}
+.btn.primary:focus-visible{outline:3px solid var(--blue); outline-offset:3px;}
+.btn.block{width:100%;}
+.btn:disabled{opacity:.6; cursor:default; transform:none; box-shadow:none;}
+.center{text-align:center;}
+.muted{font-size:13.5px; color:var(--ink-3);}
+.muted a{color:var(--blue); font-weight:600; text-decoration:none;}
+.muted a:hover{text-decoration:underline;}
+
+footer{padding:24px 0 40px; text-align:center;}
+footer p{font-size:12.5px; color:var(--ink-3);}
+
+@media (max-width:480px){
+  main.wrap{padding:40px 20px;}
+  .sec-head h1{font-size:27px;}
+  .card{padding:22px;}
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="logo" href="/discover">
+      <img src="/discover/email-logo.png" alt="">
+      <span>ENT&nbsp;<b>Scolaire</b></span>
+    </a>
+  </div>
+</header>
+
+<main class="wrap">
+{{#valid}}
+  <div class="sec-head">
+    <span class="tagline">Démonstration</span>
+    <h1>Votre accès est prêt</h1>
+    <p>Vous allez découvrir l'ENT avec un compte de démonstration, comme le verrait un utilisateur réel.</p>
+  </div>
+  <form class="card" method="post" action="/auth/demo/enter" id="enterForm">
+    <input type="hidden" name="t" value="{{token}}">
+    <div class="notice">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      <span>Ce compte est <b>partagé</b> avec d'autres visiteurs : n'y saisissez aucune donnée personnelle.</span>
+    </div>
+    <button class="btn primary block" type="submit">
+      Entrer dans la démonstration
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+    </button>
+    <p class="muted center">Lien personnel, réservé à l'adresse qui a fait la demande.</p>
+  </form>
+{{/valid}}
+{{^valid}}
+  <div class="sec-head">
+    <span class="tagline">Démonstration</span>
+    {{#incomplete}}
+    <h1>Lien incomplet</h1>
+    <p>Ce lien de démonstration est incomplet. Copiez-le en entier depuis le courriel reçu, sans le couper.</p>
+    {{/incomplete}}
+    {{^incomplete}}
+    <h1>Ce lien n'est plus valable</h1>
+    <p>Il a expiré ou n'existe pas. Refaites une demande : vous recevrez un nouveau lien en quelques instants.</p>
+    {{/incomplete}}
+  </div>
+  <div class="center">
+    <a class="btn primary" href="/discover#tester">Recevoir un nouveau lien</a>
+  </div>
+{{/valid}}
+</main>
+
+<footer class="wrap">
+  <p>ENT Scolaire — accès de découverte.</p>
+</footer>
+
+<script>(function(){
+  var f=document.getElementById("enterForm");
+  if(!f)return;
+  f.addEventListener("submit",function(){
+    var b=f.querySelector("button");
+    b.disabled=true; b.firstChild.nodeValue="Ouverture de la démonstration… ";
+  });
+})();</script>
+</body>
+</html>

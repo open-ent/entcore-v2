@@ -72,12 +72,10 @@ public class DemoAccessController extends BaseController {
 	public void enterPage(final HttpServerRequest request) {
 		final String token = request.params().get("t");
 		if (token == null || !token.matches(TOKEN_PATTERN)) {
-			page(request, 400, "Ce lien de démonstration est incomplet. Copiez-le en entier depuis "
-					+ "le courriel reçu, ou refaites une demande sur la page de découverte.", null);
+			page(request, 400, new JsonObject().put("valid", false).put("incomplete", true));
 			return;
 		}
-		page(request, 200, "Vous allez entrer dans l'ENT avec un compte de démonstration. "
-				+ "Ce compte est partagé : n'y saisissez aucune donnée personnelle.", token);
+		page(request, 200, new JsonObject().put("valid", true).put("token", token));
 	}
 
 	@Post("/demo/enter")
@@ -194,37 +192,19 @@ public class DemoAccessController extends BaseController {
 	}
 
 	private void refuse(final HttpServerRequest request) {
-		page(request, 403, "Ce lien de démonstration n'est plus valable : il a expiré ou n'existe pas. "
-				+ "Refaites une demande sur la page de découverte pour en recevoir un nouveau.", null);
+		page(request, 403, new JsonObject().put("valid", false).put("incomplete", false));
 	}
 
 	/**
-	 * Page minimale, servie telle quelle : on y arrive depuis un courriel, une réponse JSON s'y
-	 * afficherait brute. Le jeton figure dans l'adresse : ni cache ni référent.
+	 * Page aux couleurs de la vitrine (view/demo-enter.html) : on y arrive depuis son courriel.
+	 * Le jeton figure dans l'adresse : ni cache, ni référent, ni indexation.
 	 */
-	private void page(final HttpServerRequest request, final int status, final String message,
-			final String token) {
-		final StringBuilder html = new StringBuilder()
-				.append("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\">")
-				.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
-				.append("<meta name=\"robots\" content=\"noindex\">")
-				.append("<title>Démonstration</title></head><body style=\"font-family:sans-serif;")
-				.append("max-width:34rem;margin:4rem auto;padding:0 1rem;line-height:1.5\">")
-				.append("<h1>Démonstration</h1><p>").append(message).append("</p>");
-		if (token != null) {
-			html.append("<form method=\"post\" action=\"/auth/demo/enter\">")
-				.append("<input type=\"hidden\" name=\"t\" value=\"").append(token).append("\">")
-				.append("<button type=\"submit\" style=\"font-size:1.1rem;padding:.6rem 1.4rem;")
-				.append("cursor:pointer\">Entrer dans la démonstration</button></form>");
-		} else {
-			html.append("<p><a href=\"/discover\">Page de découverte</a></p>");
-		}
-		html.append("</body></html>");
-		request.response().setStatusCode(status)
-				.putHeader("content-type", "text/html; charset=utf-8")
+	private void page(final HttpServerRequest request, final int status, final JsonObject params) {
+		request.response()
 				.putHeader("Cache-Control", "no-store")
 				.putHeader("Referrer-Policy", "no-referrer")
-				.end(html.toString());
+				.putHeader("X-Robots-Tag", "noindex");
+		renderView(request, params, "demo-enter.html", null, status);
 	}
 
 	/** Empreinte du jeton, seule forme sous laquelle la demande le conserve. */
