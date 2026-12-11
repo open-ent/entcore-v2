@@ -162,7 +162,7 @@ public class MappingService {
             String query =
                 "MATCH (s:Structure) OPTIONAL MATCH (s)-[r:HAS_ATTACHMENT]->(ps:Structure) " +
                 "WITH s, COLLECT({id: ps.id, name: ps.name}) as parents " +
-                "RETURN s.id as id , CASE WHEN any(p in parents where p <> {id: null, name: null}) THEN parents END as parents ";
+                "RETURN s.id as id , CASE WHEN any(p in parents where p.id IS NOT NULL) THEN parents END as parents ";
             neo.execute(query, new JsonObject(), Neo4jResult.validResultHandler(r->{
                 if(r.isLeft()){
                     cacheStructures.fail(r.left().getValue());

@@ -114,7 +114,7 @@ public class DefaultSchoolService implements SchoolService {
 				"OPTIONAL MATCH (s)-[r:HAS_ATTACHMENT]->(ps:Structure) " +
 				"WITH s, COLLECT(DISTINCT {id: ps.id, name: ps.name}) as parents " +
 				"RETURN DISTINCT s.id as id, s.UAI as UAI, s.name as name, " +
-				"CASE WHEN any(p in parents where p <> {id: null, name: null}) THEN parents END as parents";
+				"CASE WHEN any(p in parents where p.id IS NOT NULL) THEN parents END as parents";
 		neo.execute(query, new JsonObject().put("id", userId), validResultHandler(results));
 	}
 
@@ -144,7 +144,7 @@ public class DefaultSchoolService implements SchoolService {
 				"RETURN s.id as id, s.UAI as UAI, s.name as name, s.externalId as externalId, s.timetable as timetable, s.punctualTimetable AS punctualTimetable, " +
 				"s.hasApp as hasApp, s.ignoreMFA as ignoreMFA, s.levelsOfEducation as levelsOfEducation, s.distributions as distributions, s.manualName AS manualName, " +
 				"s.feederName AS feederName, s.source AS source, s.exports as exports, " +
-				"CASE WHEN any(p in parents where p <> {id: null, name: null}) THEN parents END as parents";
+				"CASE WHEN any(p in parents where p.id IS NOT NULL) THEN parents END as parents";
 
 		neo.execute(query, params, result -> {
 			Either<String, JsonArray> resultAsArray = validResult(result);
