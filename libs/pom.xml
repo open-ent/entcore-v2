@@ -86,6 +86,15 @@
             <version>${webUtilsVersion}</version>
             <scope>compile</scope>
         </dependency>
+        <!-- Filtre anti-XSS corrigé (open-ent/xss-utils 1.1.1-patched : « Expression (…) » n'est plus
+             supprimé de la prose). Déclaré ici, plus près des modules que la version amenée par
+             web-utils (1.1.1), pour que chaque module embarque celle-ci dans son fat jar. -->
+        <dependency>
+            <groupId>io.edifice</groupId>
+            <artifactId>xss-utils</artifactId>
+            <version>1.1.1-patched</version>
+            <scope>compile</scope>
+        </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
