@@ -880,6 +880,7 @@ public class DefaultWorkspaceService extends FolderManagerWithQuota implements W
 			// Resolve actions.
 			return CompositeFuture.join(copyFuture, changePromise.future())
 			.map( unused -> copyFuture.result() )
+			.compose( copies -> countCopiesInStorage(copies).map(copies) )
 			.map( copies -> {
 				// Replace original docs by their copy (maybe null).
 				if( copies.size() == docsToCopy.size() ) {
@@ -906,6 +907,41 @@ public class DefaultWorkspaceService extends FolderManagerWithQuota implements W
 		.map( docs -> new JsonArray(docs) );
 
 		return results;
+	}
+
+	/**
+	 * Ajoute au stockage de leur propriétaire les copies faites par {@link #transferAll}.
+	 *
+	 * Joindre un document de l'espace documentaire à une ressource d'application (séance du
+	 * cahier de textes, billet…) en crée une copie `protected` ou `public` appartenant à
+	 * l'usager. Cette copie est écrite par le gestionnaire SANS quota
+	 * ({@code FolderManagerMongoImpl.copyAllNoFail}), alors que sa suppression passe par
+	 * {@link FolderManagerWithQuota#deleteAll} qui la décompte : sans cet ajout, chaque cycle
+	 * joindre / supprimer fait dériver le compteur vers le bas. Les autres entrées d'un document
+	 * protégé (dépôt `?protected=true`, copie) le comptent déjà : on s'aligne sur elles.
+	 *
+	 * Ne fait jamais échouer le transfert : une erreur de mise à jour est journalisée.
+	 */
+	Future<Void> countCopiesInStorage(final List<JsonObject> copies) {
+		final JsonArray counted = new JsonArray();
+		if (copies != null) {
+			for (final JsonObject copy : copies) {
+				// Même attribution qu'updateStorage, qui écarte sans rappeler une copie sans
+				// destinataire : on ne l'attendrait jamais.
+				final String userId = copy == null ? null
+						: copy.containsKey("to") ? copy.getString("to") : DocumentHelper.getOwner(copy);
+				if (userId != null && DocumentHelper.getFileSize(copy) > 0) {
+					counted.add(copy);
+				}
+			}
+		}
+		if (counted.isEmpty()) {
+			return Future.succeededFuture();
+		}
+		final Promise<Void> promise = Promise.promise();
+		// Un appel du gestionnaire par propriétaire ; toutes les copies sont à l'usager courant.
+		updateStorage(counted, null, r -> promise.tryComplete());
+		return promise.future();
 	}
 
 	@Override
