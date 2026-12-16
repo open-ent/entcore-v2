@@ -157,40 +157,41 @@ export const ViewerModal = ({
                 </Button>
               </>
             )}
-            <span className="ms-auto" />
-            <Button type="button" color="tertiary" variant="ghost" onClick={() => box.current?.requestFullscreen?.()} data-viewer-fullscreen>
-              {t("workspace.react.viewer.fullscreen")}
-            </Button>
-            {el && rights.contrib && kind === "image" && (
-              <Button type="button" color="tertiary" variant="ghost" onClick={() => setEditing(true)} data-viewer-edit-image>
-                {t("workspace.react.edit.image")}
+            <div className="d-flex flex-wrap gap-8 align-items-center justify-content-end ms-auto" data-viewer-actions>
+              <Button type="button" color="tertiary" variant="ghost" onClick={() => box.current?.requestFullscreen?.()} data-viewer-fullscreen>
+                {t("workspace.react.viewer.fullscreen")}
               </Button>
-            )}
-            {el && flags.enableLool && workflows.has(LOOL_OPEN) && canOpenInLool(lool.data, el) && (
-              <Button type="button" color="tertiary" variant="ghost" onClick={() => window.open(loolUrl(el._id))} data-viewer-open-lool>
-                {t("workspace.external.open")}
-              </Button>
-            )}
-            {el && flags.enableScratch && canOpenInScratch(el) && (
-              <Button type="button" color="tertiary" variant="ghost" onClick={() => window.open(scratchUrl(el._id))} data-viewer-open-scratch>
-                {t("workspace.external.open")}
-              </Button>
-            )}
-            {el && flags.enableGeogebra && canOpenInGeogebra(el) && (
-              <Button type="button" color="tertiary" variant="ghost" onClick={() => window.open(geogebraUrl(el))} data-viewer-open-geogebra>
-                {t("workspace.external.open")}
-              </Button>
-            )}
-            {el && canOpenInVideo(el) && (
-              <Button type="button" color="tertiary" variant="ghost" disabled={videoBusy} onClick={openInVideo} data-viewer-open-video>
-                {t("workspace.react.viewer.openInVideo")}
-              </Button>
-            )}
-            {el && (
-              <a className="btn btn-filled btn-primary" href={`/workspace/document/${el._id}`} data-viewer-download>
-                {t("workspace.download")}
-              </a>
-            )}
+              {el && rights.contrib && kind === "image" && (
+                <Button type="button" color="tertiary" variant="ghost" onClick={() => setEditing(true)} data-viewer-edit-image>
+                  {t("workspace.react.edit.image")}
+                </Button>
+              )}
+              {el && flags.enableLool && workflows.has(LOOL_OPEN) && canOpenInLool(lool.data, el) && (
+                <Button type="button" color="tertiary" variant="ghost" onClick={() => window.open(loolUrl(el._id))} data-viewer-open-lool>
+                  {t("workspace.external.open")}
+                </Button>
+              )}
+              {el && flags.enableScratch && canOpenInScratch(el) && (
+                <Button type="button" color="tertiary" variant="ghost" onClick={() => window.open(scratchUrl(el._id))} data-viewer-open-scratch>
+                  {t("workspace.external.open")}
+                </Button>
+              )}
+              {el && flags.enableGeogebra && canOpenInGeogebra(el) && (
+                <Button type="button" color="tertiary" variant="ghost" onClick={() => window.open(geogebraUrl(el))} data-viewer-open-geogebra>
+                  {t("workspace.external.open")}
+                </Button>
+              )}
+              {el && canOpenInVideo(el) && (
+                <Button type="button" color="tertiary" variant="ghost" disabled={videoBusy} onClick={openInVideo} data-viewer-open-video>
+                  {t("workspace.react.viewer.openInVideo")}
+                </Button>
+              )}
+              {el && (
+                <a className="btn btn-filled btn-primary" href={`/workspace/document/${el._id}`} data-viewer-download>
+                  {t("workspace.download")}
+                </a>
+              )}
+            </div>
           </div>
         </Modal.Footer>
       </Modal>
