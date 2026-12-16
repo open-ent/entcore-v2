@@ -182,7 +182,7 @@ export const ViewerModal = ({
               </Button>
             )}
             {el && canOpenInVideo(el) && (
-              <Button type="button" color="tertiary" variant="ghost" isLoading={videoBusy} onClick={openInVideo} data-viewer-open-video>
+              <Button type="button" color="tertiary" variant="ghost" disabled={videoBusy} onClick={openInVideo} data-viewer-open-video>
                 {t("workspace.react.viewer.openInVideo")}
               </Button>
             )}
