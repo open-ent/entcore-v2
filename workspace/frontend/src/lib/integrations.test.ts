@@ -1,4 +1,4 @@
-import { canOpenInGeogebra, canOpenInLool, canOpenInScratch, geogebraUrl, loolCreateUrl, loolReaction, parseMessage } from "./integrations";
+import { canOpenInGeogebra, canOpenInVideo, probeOf, canOpenInLool, canOpenInScratch, geogebraUrl, loolCreateUrl, loolReaction, parseMessage } from "./integrations";
 
 const file = (name: string, type?: string) => ({ name, metadata: type ? { "content-type": type } : undefined });
 const libre = { provider: "LibreOfficeOnline", capabilities: [{ "content-type": "application/vnd.oasis.opendocument.text" }] };
@@ -48,5 +48,19 @@ describe("fenêtre de création", () => {
     expect(parseMessage('{"id":"lool@resync"}')).toEqual({ id: "lool@resync" });
     expect(parseMessage({ id: "x" })).toEqual({ id: "x" });
     expect(parseMessage("{pas json")).toBeNull();
+  });
+});
+
+describe("module vidéo", () => {
+  it("seuls les fichiers vidéo s'ouvrent dans le module vidéo", () => {
+    expect(canOpenInVideo(file("cours.mp4", "video/mp4"))).toBe(true);
+    expect(canOpenInVideo(file("cours.webm"))).toBe(false); // sans type ni extension reconnue par la visionneuse
+    expect(canOpenInVideo(file("chanson.mp3", "audio/mpeg"))).toBe(false);
+    expect(canOpenInVideo(file("devoir.pdf", "application/pdf"))).toBe(false);
+  });
+  it("durée et dimensions lues sur la balise vidéo", () => {
+    expect(probeOf({ duration: 12.5, videoWidth: 640, videoHeight: 360 })).toEqual({ durationMs: 12500, width: 640, height: 360 });
+    expect(probeOf({ duration: NaN, videoWidth: 0, videoHeight: 0 })).toEqual({ durationMs: undefined, width: undefined, height: undefined });
+    expect(probeOf(null)).toEqual({ durationMs: undefined, width: undefined, height: undefined });
   });
 });

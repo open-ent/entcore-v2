@@ -7,14 +7,17 @@ import {
   canOpenInGeogebra,
   canOpenInLool,
   canOpenInScratch,
+  canOpenInVideo,
   geogebraUrl,
   LOOL_OPEN,
   loolUrl,
+  probeOf,
   scratchUrl,
 } from "../lib/integrations";
 import { rightsOn } from "../lib/rights";
 import { previewKind } from "../lib/viewer";
 import { useElement, useLoolContext } from "../services/queries";
+import { findOrCreateVideo, videoUrl } from "../services/video.service";
 import { updateImage } from "../services/workspace.service";
 import { Content } from "./ViewerContent";
 
@@ -57,6 +60,8 @@ export const ViewerModal = ({
   const [editing, setEditing] = useState(editImage);
   useEffect(() => setEditing(editImage), [editImage, id]);
   const [editError, setEditError] = useState(false);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoError, setVideoError] = useState(false);
 
   const index = current ? siblings.indexOf(current) : -1;
   const prev = index > 0 ? siblings[index - 1] : undefined;
@@ -81,6 +86,24 @@ export const ViewerModal = ({
 
   if (!id) return null;
   const el = element.data;
+  // « Ouvrir dans le module vidéo » : la fiche existante, sinon une fiche créée dans « Mes vidéos » ; la fenêtre est ouverte
+  // tout de suite (avant l'attente réseau) pour ne pas être bloquée par le navigateur.
+  const openInVideo = async () => {
+    if (!el) return;
+    setVideoError(false);
+    setVideoBusy(true);
+    const win = window.open("", "_blank");
+    try {
+      const videoId = await findOrCreateVideo(el._id, el.name, probeOf(box.current?.querySelector("video")));
+      if (win) win.location.href = videoUrl(videoId);
+      else window.location.assign(videoUrl(videoId));
+    } catch {
+      win?.close();
+      setVideoError(true);
+    } finally {
+      setVideoBusy(false);
+    }
+  };
   const rights = el ? rightsOn(el, user?.userId, (user as { groupsIds?: string[] } | undefined)?.groupsIds ?? []) : NO_RIGHTS;
   const kind = el ? previewKind(el.metadata?.["content-type"], el.name) : "none";
   return (
@@ -99,6 +122,11 @@ export const ViewerModal = ({
           {editError && (
             <p className="text-danger" role="alert" data-viewer-edit-error>
               {t("workspace.react.action.failed")}
+            </p>
+          )}
+          {videoError && (
+            <p className="text-danger" role="alert" data-viewer-video-error>
+              {t("workspace.react.viewer.openInVideo.failed")}
             </p>
           )}
           {el && (
@@ -151,6 +179,11 @@ export const ViewerModal = ({
             {el && flags.enableGeogebra && canOpenInGeogebra(el) && (
               <Button type="button" color="tertiary" variant="ghost" onClick={() => window.open(geogebraUrl(el))} data-viewer-open-geogebra>
                 {t("workspace.external.open")}
+              </Button>
+            )}
+            {el && canOpenInVideo(el) && (
+              <Button type="button" color="tertiary" variant="ghost" isLoading={videoBusy} onClick={openInVideo} data-viewer-open-video>
+                {t("workspace.react.viewer.openInVideo")}
               </Button>
             )}
             {el && (

@@ -1,3 +1,4 @@
+import { previewKind } from "./viewer";
 import { WorkspaceElement } from "./types";
 
 /** Droits de création : importer un document (`workspace.document.add`) et créer un dossier (`workspace.folder.add`). Un parent n'a que « Lecture ». */
@@ -33,6 +34,16 @@ export const canOpenInLool = (ctx: LoolContext | undefined, el: Pick<WorkspaceEl
 /** Projets Scratch 1, 2 et 3 : extension .sb, .sb2 ou .sb3 et type « octet-stream ». */
 export const canOpenInScratch = (el: Pick<WorkspaceElement, "name" | "metadata">): boolean =>
   ["sb", "sb2", "sb3"].includes(extensionOf(el.name)) && el.metadata?.["content-type"] === "application/octet-stream";
+
+/** Fichiers vidéo (type MIME « video/… » ou extension connue) : le module vidéo sait les lire, les transcrire et les retoucher. */
+export const canOpenInVideo = (el: Pick<WorkspaceElement, "name" | "metadata">): boolean => previewKind(el.metadata?.["content-type"], el.name) === "video";
+
+/** Durée et dimensions d'une balise vidéo déjà chargée (absentes tant que ses métadonnées ne sont pas lues). Ex. 12,5 s → 12500 ms. */
+export const probeOf = (v: Pick<HTMLVideoElement, "duration" | "videoWidth" | "videoHeight"> | null | undefined) => ({
+  durationMs: v && Number.isFinite(v.duration) && v.duration > 0 ? Math.round(v.duration * 1000) : undefined,
+  width: v?.videoWidth || undefined,
+  height: v?.videoHeight || undefined,
+});
 
 export const canOpenInGeogebra = (el: Pick<WorkspaceElement, "name">): boolean => extensionOf(el.name) === "ggb";
 
