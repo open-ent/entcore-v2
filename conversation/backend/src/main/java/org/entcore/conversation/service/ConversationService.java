@@ -176,6 +176,21 @@ public interface ConversationService {
 
 	Future<JsonArray> listAndFormat(String folderId, Boolean unread, UserInfos userInfos, int page, int page_size, String search, String lang);
 
+	/** Critères de la recherche avancée dans la messagerie. */
+	class AdvancedSearch {
+		public String search;
+		public List<String> correspondents;
+		public Long dateFrom;
+		public Long dateTo;
+		public boolean withAttachment;
+		public boolean includeTrash;
+		public int page;
+		public int pageSize = LIST_LIMIT;
+	}
+
+	/** Recherche avancée dans tous les dossiers de l'utilisateur ; chaque message porte son dossier (`folder`). */
+	Future<JsonArray> searchAndFormat(UserInfos userInfos, AdvancedSearch criteria, String lang);
+
 	void listThreads(UserInfos user, int page, Handler<Either<String, JsonArray>> results);
 
 	void listThreadMessages(String threadId, int page, UserInfos user, Handler<Either<String, JsonArray>> results);

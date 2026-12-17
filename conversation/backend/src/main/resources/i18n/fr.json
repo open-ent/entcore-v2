@@ -345,5 +345,21 @@
   "vacation.modal.period.hint": "Sans date, l'absence court jusqu'à ce que vous la désactiviez.",
   "vacation.notify.saved": "Message d'absence enregistré",
   "vacation.notify.disabled": "Message d'absence désactivé",
-  "vacation.notify.error": "Erreur lors de l'enregistrement du message d'absence"
+  "vacation.notify.error": "Erreur lors de l'enregistrement du message d'absence",
+  "advanced.search.open": "Recherche avancée",
+  "advanced.search.title": "Recherche avancée dans la messagerie",
+  "advanced.search.correspondent": "Correspondants",
+  "advanced.search.correspondent.placeholder": "Nom d'une personne ou d'un groupe (3 caractères minimum)",
+  "advanced.search.remove": "Retirer",
+  "advanced.search.date.from": "Du",
+  "advanced.search.date.to": "Au",
+  "advanced.search.words": "Mots de l'objet ou du message",
+  "advanced.search.attachment": "Avec pièce jointe",
+  "advanced.search.trash": "Inclure la corbeille",
+  "advanced.search.submit": "Rechercher",
+  "advanced.search.none": "Aucun message ne correspond à ces critères.",
+  "advanced.search.count": "Messages trouvés dans tous vos dossiers : [[count]]",
+  "advanced.search.error": "La recherche n'a pas abouti. Réessayez dans un instant.",
+  "advanced.search.folder.personal": "Dossier personnel",
+  "advanced.search.to": "À :"
 }

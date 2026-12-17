@@ -1,13 +1,15 @@
 import {
+  Button,
   Dropdown,
   SearchBar,
   useBreakpoint,
   useEdificeClient,
 } from '@open-ent/react';
-import { IconFilter } from '@open-ent/react/icons';
+import { IconFilter, IconSearch } from '@open-ent/react/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
+import { AdvancedSearchModal } from '~/features/modals/AdvancedSearchModal';
 import { useSelectedFolder } from '~/hooks/useSelectedFolder';
 import { useActionsStore } from '~/store/actions';
 
@@ -20,6 +22,7 @@ export function MessageListHeader() {
   const setSelectedMessageIds = useActionsStore.use.setSelectedMessageIds();
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isSearchDisabled, setIsSearchDisabled] = useState(true);
+  const [isAdvancedSearchOpen, setIsAdvancedSearchOpen] = useState(false);
 
   const filterEnum = {
     unread: 'UNREAD',
@@ -101,6 +104,19 @@ export function MessageListHeader() {
         onBlur={handleSearchBlur}
         buttonDisabled={isSearchDisabled}
       />
+      <Button
+        type="button"
+        variant="ghost"
+        color="tertiary"
+        leftIcon={<IconSearch />}
+        onClick={() => setIsAdvancedSearchOpen(true)}
+        aria-label={t('advanced.search.open')}
+        title={t('advanced.search.open')}
+        className="text-nowrap"
+        data-testid="advanced-search-button"
+      >
+        {lg ? t('advanced.search.open') : ''}
+      </Button>
       {!['outbox', 'draft'].includes(folderId!) && (
         <Dropdown data-testid="filter-dropdown">
           <Dropdown.Trigger
@@ -120,6 +136,9 @@ export function MessageListHeader() {
             </Dropdown.CheckboxItem>
           </Dropdown.Menu>
         </Dropdown>
+      )}
+      {isAdvancedSearchOpen && (
+        <AdvancedSearchModal onClose={() => setIsAdvancedSearchOpen(false)} />
       )}
     </div>
   );

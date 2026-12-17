@@ -3,6 +3,11 @@ import { NOOP } from '@open-ent/utilities';
 
 import { Message, MessageSentResponse } from '~/models';
 import { createDefaultMessage } from '../utils';
+import {
+  AdvancedSearchCriteria,
+  SearchResultMessage,
+  advancedSearchQuery,
+} from './advancedSearch';
 
 /** Utility function to map one or more IDs to an array of IDs */
 function asArray(ids: string | string[]): string[] {
@@ -50,6 +55,18 @@ export const createMessageService = (baseURL: string) => ({
     return odeServices
       .http()
       .get<Message>(`${baseURL}/api/messages/${id}?originalFormat=true`);
+  },
+
+  /**
+   * Recherche avancée dans tous les dossiers : correspondants, période, mots,
+   * pièce jointe, corbeille. Chaque message renvoyé porte son dossier (`folder`).
+   */
+  search(criteria: AdvancedSearchCriteria): Promise<SearchResultMessage[]> {
+    return odeServices
+      .http()
+      .get<
+        SearchResultMessage[]
+      >(`${baseURL}/api/search/messages?${advancedSearchQuery(criteria)}`);
   },
 
   /** Toggle one or more messages as `read` or `unread`. */

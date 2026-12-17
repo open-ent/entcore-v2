@@ -604,6 +604,99 @@ public class SqlConversationService implements ConversationService{
 		return promise.future();
 	}
 
+	/**
+	 * Recherche avancée dans tous les dossiers de l'utilisateur (réception, envoyés, dossiers
+	 * personnels et, sur demande, corbeille). Chaque message renvoyé porte le dossier où il se
+	 * trouve (`folder` : inbox, outbox, trash ou l'id d'un dossier personnel).
+	 */
+	@Override
+	public Future<JsonArray> searchAndFormat(UserInfos userInfos, AdvancedSearch criteria, String lang) {
+		final Promise<JsonArray> promise = Promise.promise();
+		int pageSize = criteria.pageSize;
+		if (LIST_LIMIT < pageSize || pageSize < 1) pageSize = LIST_LIMIT;
+		final int page = Math.max(0, criteria.page);
+		final String userId = userInfos.getUserId();
+
+		final JsonArray values = new fr.wseduc.webutils.collections.JsonArray();
+		final StringBuilder where = new StringBuilder("WHERE um.user_id = ? AND m.state IN (?,?) ");
+		values.add(userId).add(userId).add(userId).add(userId).add(State.SENT.name()).add(State.RECALL.name());
+		if (!criteria.includeTrash) {
+			where.append("AND um.trashed = false ");
+		}
+		if (criteria.correspondents != null && !criteria.correspondents.isEmpty()) {
+			final List<String> clauses = new ArrayList<>();
+			for (String id : criteria.correspondents) {
+				clauses.add("(m.\"from\" = ? OR jsonb_exists(m.\"to\", ?) OR jsonb_exists(m.cc, ?) OR jsonb_exists(m.cci, ?))");
+				values.add(id).add(id).add(id).add(id);
+			}
+			where.append("AND (").append(String.join(" OR ", clauses)).append(") ");
+		}
+		if (criteria.dateFrom != null) {
+			where.append("AND m.date >= ? ");
+			values.add(criteria.dateFrom);
+		}
+		if (criteria.dateTo != null) {
+			where.append("AND m.date <= ? ");
+			values.add(criteria.dateTo);
+		}
+		if (criteria.withAttachment) {
+			where.append("AND EXISTS (SELECT 1 FROM ").append(userMessageAttachmentTable)
+				.append(" a WHERE a.user_id = um.user_id AND a.message_id = m.id) ");
+		}
+		if (criteria.search != null && !criteria.search.trim().isEmpty()) {
+			final List<String> words = checkAndComposeWordFromSearchText(criteria.search);
+			if (!words.isEmpty()) {
+				where.append("AND m.text_searchable @@ to_tsquery(m.language::regconfig, unaccent(?)) ");
+				values.add(StringUtils.join(words, " & "));
+			}
+		}
+
+		final String query = "SELECT m.id, m.subject, m.from, m.state, m.\"fromName\", m.to, m.\"toName\", m.cc, m.\"ccName\", " +
+				"m.cci, m.\"cciName\", m.\"displayNames\", m.date, m.\"noReply\", um.unread AS unread, " +
+				"CASE WHEN um.trashed THEN 'trash' WHEN um.folder_id IS NOT NULL THEN um.folder_id " +
+				"     WHEN m.from = ? THEN 'outbox' ELSE 'inbox' END AS folder, " +
+				"EXISTS (SELECT 1 FROM " + messageTable + " r WHERE r.parent_id = m.id AND r.from = ? " +
+				"        AND r.state IN ('SENT','RECALL')) AS response, " +
+				"COUNT(*) OVER() AS count, " +
+				"EXISTS (SELECT 1 FROM " + userMessageAttachmentTable + " uma WHERE uma.user_id = ? " +
+				"        AND uma.message_id = m.id) AS \"hasAttachment\" " +
+				"FROM " + userMessageTable + " um JOIN " + messageTable + " m ON um.message_id = m.id " +
+				where +
+				"ORDER BY m.date DESC LIMIT " + pageSize + " OFFSET " + (page * pageSize);
+
+		sql.prepared(query, values, SqlResult.validResultHandler(
+			this.<JsonArray>hideSensitiveDataFromRecalled(userId, either -> {
+				if (either.isLeft()) {
+					promise.fail(either.left().getValue());
+					return;
+				}
+				formatSummaries(either.right().getValue(), userInfos, lang, promise);
+			}),
+			"to", "toName", "cc", "ccName", "cci", "cciName", "displayNames"));
+		return promise.future();
+	}
+
+	/** Résout les noms d'expéditeur et de destinataires d'une liste de messages (même format que listAndFormat). */
+	private void formatSummaries(final JsonArray messages, final UserInfos userInfos, final String lang, final Promise<JsonArray> promise) {
+		final JsonObject userIndex = new JsonObject();
+		final JsonObject groupIndex = new JsonObject();
+		for (Object message : messages) {
+			if (message instanceof JsonObject) {
+				MessageUtil.computeUsersAndGroupsDisplayNames((JsonObject) message, userInfos, lang, userIndex, groupIndex);
+			}
+		}
+		MessageUtil.loadUsersAndGroupsDetails(eb, userInfos, userIndex, groupIndex)
+				.onSuccess(unused -> {
+					for (Object m : messages) {
+						if (m instanceof JsonObject) {
+							MessageUtil.formatRecipients((JsonObject) m, userIndex, groupIndex);
+						}
+					}
+					promise.complete(messages);
+				})
+				.onFailure(throwable -> promise.fail(throwable.getMessage()));
+	}
+
 	@Override
 	public void listThreads(UserInfos user, int page, Handler<Either<String, JsonArray>> results) {
 		int nbThread =  10;

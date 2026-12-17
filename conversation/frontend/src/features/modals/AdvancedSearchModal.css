@@ -1,0 +1,9 @@
+.advanced-search-suggestion {
+  color: inherit;
+  font: inherit;
+  text-transform: none;
+}
+.advanced-search-suggestion:hover,
+.advanced-search-suggestion:focus-visible {
+  background-color: var(--edifice-gray-200, #f2f2f2) !important;
+}

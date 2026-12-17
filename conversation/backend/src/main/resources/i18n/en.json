@@ -347,5 +347,21 @@
   "vacation.modal.period.hint": "With no dates, the message stays on until you turn it off.",
   "vacation.notify.saved": "Out-of-office message saved",
   "vacation.notify.disabled": "Out-of-office message turned off",
-  "vacation.notify.error": "Could not save the out-of-office message"
+  "vacation.notify.error": "Could not save the out-of-office message",
+  "advanced.search.open": "Advanced search",
+  "advanced.search.title": "Advanced message search",
+  "advanced.search.correspondent": "Correspondents",
+  "advanced.search.correspondent.placeholder": "Name of a person or a group (3 characters minimum)",
+  "advanced.search.remove": "Remove",
+  "advanced.search.date.from": "From",
+  "advanced.search.date.to": "To",
+  "advanced.search.words": "Words in the subject or the message",
+  "advanced.search.attachment": "With attachment",
+  "advanced.search.trash": "Include the trash",
+  "advanced.search.submit": "Search",
+  "advanced.search.none": "No message matches these criteria.",
+  "advanced.search.count": "Messages found in all your folders: [[count]]",
+  "advanced.search.error": "The search failed. Please try again in a moment.",
+  "advanced.search.folder.personal": "Personal folder",
+  "advanced.search.to": "To:"
 }

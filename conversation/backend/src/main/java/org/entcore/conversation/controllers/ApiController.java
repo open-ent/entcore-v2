@@ -99,6 +99,50 @@ public class ApiController extends BaseController {
 		});
 	}
 
+	/**
+	 * Recherche avancée : tous les dossiers de l'utilisateur connecté, filtrés par correspondant
+	 * (`correspondent`, répétable : id d'utilisateur ou de groupe), période (`dateFrom`/`dateTo`,
+	 * en ms), pièce jointe (`attachment=true`), mots (`search`, 3 caractères minimum) et corbeille
+	 * (`trash=true`). Au moins un critère est requis.
+	 */
+	@Get("api/search/messages")
+	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+	public void searchMessages(final HttpServerRequest request) {
+		final ConversationService.AdvancedSearch criteria = new ConversationService.AdvancedSearch();
+		criteria.page = parseQueryParam(request, "page", 0);
+		criteria.pageSize = parseQueryParam(request, "page_size", ConversationService.LIST_LIMIT);
+		criteria.withAttachment = parseQueryParam(request, "attachment", false);
+		criteria.includeTrash = parseQueryParam(request, "trash", false);
+		criteria.dateFrom = parseLongParam(request, "dateFrom");
+		criteria.dateTo = parseLongParam(request, "dateTo");
+		final String search = request.params().get("search");
+		if (search != null && !search.trim().isEmpty()) {
+			if (search.trim().length() < 3) {
+				badRequest(request, "conversation.search.too.short");
+				return;
+			}
+			criteria.search = search;
+		}
+		final List<String> correspondents = new java.util.ArrayList<>();
+		for (String id : request.params().getAll("correspondent")) {
+			if (!isEmpty(id) && id.length() <= 64) correspondents.add(id.trim());
+		}
+		criteria.correspondents = correspondents;
+		if (criteria.search == null && correspondents.isEmpty() && criteria.dateFrom == null
+				&& criteria.dateTo == null && !criteria.withAttachment) {
+			badRequest(request, "conversation.search.no.criteria");
+			return;
+		}
+		final String acceptedLanguage = I18n.acceptLanguage(request);
+		getAuthenticatedUserInfos(eb, request)
+		.compose(user -> conversationService.searchAndFormat(user, criteria, acceptedLanguage))
+		.onSuccess(messages -> renderJson(request, messages))
+		.onFailure(throwable -> {
+			log.error("Unable to run the advanced message search", throwable);
+			renderJson(request, new JsonObject().put("error", throwable.getMessage()), 400);
+		});
+	}
+
 	@Get("api/messages/:id")
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@ResourceFilter(MessageUserFilter.class)
@@ -228,6 +272,17 @@ public class ApiController extends BaseController {
 			return Integer.valueOf(paramValue);
 		} catch (NumberFormatException e) {
 			return defaultValue;
+		}
+	}
+
+	/** Lit un paramètre numérique long (date en ms) ; null s'il est absent ou invalide. */
+	private Long parseLongParam(final HttpServerRequest request, String param) {
+		final String value = request.params().get(param);
+		if (isEmpty(value)) return null;
+		try {
+			return Long.valueOf(value.trim());
+		} catch (NumberFormatException e) {
+			return null;
 		}
 	}
 
