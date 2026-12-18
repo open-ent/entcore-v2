@@ -305,6 +305,8 @@
   "auth.device.unknown": "Appareil inconnu",
   "mfa.email.subject": "{{projectName}} : votre code de connexion",
   "mfa.email.code.infos": "Voici votre code de vérification pour terminer votre connexion :",
+  "mfa.email.code.title": "Votre code de vérification",
+  "mfa.totp.enrolled.title": "Application d’authentification associée",
   "mfa.email.code.duration": "Ce code est valable {{duration}} minutes.",
   "mfa.email.code.warning": "Si vous n'êtes pas à l'origine de cette connexion, changez votre mot de passe sans attendre.",
   "mfa.totp.enrolled.subject": "{{projectName}} : application d'authentification associée à votre compte",

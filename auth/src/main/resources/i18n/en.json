@@ -267,6 +267,8 @@
     "auth.device.unknown": "Unknown device",
     "mfa.email.subject": "{{projectName}}: your sign-in code",
     "mfa.email.code.infos": "Here is your verification code to complete your sign-in:",
+    "mfa.email.code.title": "Your verification code",
+    "mfa.totp.enrolled.title": "Authenticator app linked",
     "mfa.email.code.duration": "This code is valid for {{duration}} minutes.",
     "mfa.email.code.warning": "If you did not try to sign in, change your password right away.",
     "mfa.totp.enrolled.subject": "{{projectName}}: authenticator app linked to your account",

@@ -1,21 +1,37 @@
-<!--
-
- -->
-
-<html>
-<head></head>
-<body>
-{{#i18n}}email.hi{{/i18n}}<br />
-<br />
-{{#i18n}}mfa.email.code.infos{{/i18n}}<br />
-<br />
-<strong style="font-size: 24px; letter-spacing: 4px;">{{code}}</strong><br />
-<br />
-{{#i18n}}mfa.email.code.duration{{/i18n}}<br />
-<br />
-{{#i18n}}mfa.email.code.warning{{/i18n}}<br />
-<br />
-{{#i18n}}email.signature{{/i18n}}<br />
-<img src="{{host}}/current/assets/img/logo.png" style="margin: 0; border: 0; padding: 0; display: block;" height="60"/>
-</body>
-</html>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7fc;margin:0;padding:24px 0;font-family:Arial,Helvetica,sans-serif;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;">
+        <!-- Bandeau : logo de l'établissement s'il en a un, sinon logo du thème cadré 2,5:1 ; filet d'accent.
+             Habillage résolu par MailBranding (plateforme, puis établissement). -->
+        <tr>
+          <td style="background:#ffffff;padding:24px 32px 16px;" align="left">
+            {{#logoFramed}}<img src="{{logoUrl}}" alt="{{brandName}}" width="150" height="60" style="display:block;border:0;width:150px;height:60px;">{{/logoFramed}}
+            {{^logoFramed}}<img src="{{logoUrl}}" alt="{{brandName}}" height="60" style="display:block;border:0;height:60px;max-width:300px;">{{/logoFramed}}
+          </td>
+        </tr>
+        <tr><td style="height:4px;line-height:4px;font-size:0;background:{{accentColor}};">&nbsp;</td></tr>
+        <tr>
+          <td style="padding:32px;color:#15223d;font-size:15px;line-height:1.6;">
+            <h1 style="margin:0 0 16px;font-size:22px;color:#15223d;">{{#i18n}}mfa.email.code.title{{/i18n}}</h1>
+            <p style="margin:0 0 12px;">{{#i18n}}email.hi.withname{{/i18n}}</p>
+            <p style="margin:0 0 16px;">{{#i18n}}mfa.email.code.infos{{/i18n}}</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;">
+              <tr><td align="center" style="background:#f4f7fc;border-left:4px solid {{accentColor}};border-radius:8px;padding:20px 16px;">
+                <span style="display:inline-block;font-family:'Courier New',Courier,monospace;font-size:34px;font-weight:bold;letter-spacing:8px;color:#15223d;">{{code}}</span>
+              </td></tr>
+            </table>
+            <p style="margin:0 0 24px;color:#7e879c;font-size:13px;text-align:center;">{{#i18n}}mfa.email.code.duration{{/i18n}}</p>
+            <p style="margin:0 0 24px;color:#48526c;">{{#i18n}}mfa.email.code.warning{{/i18n}}</p>
+            <p style="margin:0;color:#48526c;white-space:pre-line;">{{signature}}</p>
+          </td>
+        </tr>
+        {{#hasFooter}}
+        <tr>
+          <td style="padding:16px 32px;border-top:1px solid #e5ebf4;color:#8a93a8;font-size:12px;line-height:1.5;">{{footerNote}}</td>
+        </tr>
+        {{/hasFooter}}
+      </table>
+    </td>
+  </tr>
+</table>

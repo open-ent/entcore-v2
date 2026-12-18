@@ -14,6 +14,7 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 
+import org.entcore.auth.services.MailBranding;
 import org.entcore.auth.services.MfaService;
 import org.entcore.common.datavalidation.UserValidation;
 import org.entcore.common.datavalidation.impl.AbstractDataValidationService;
@@ -296,7 +297,10 @@ public class DefaultMfaService implements MfaService {
             } else if (StringUtils.isEmpty(to)) {
                 promise.fail("empty.target");
             } else {
-                processEmailTemplate(request, templateParams, templateName, false)
+                // Habillage (logo, couleur, signature) de la plateforme, puis de l'établissement de la personne.
+                MailBranding.resolve(eb, request, "mfa", templateParams.getString("userId"))
+                .map( branding -> templateParams.copy().mergeIn(branding) )
+                .compose( params -> processEmailTemplate(request, params, templateName, false) )
                 .onFailure(promise::fail)
                 .onSuccess( processedTemplate -> emailSender.sendEmail(
                         request, to, null, null, subject, processedTemplate, null, false,
@@ -416,7 +420,8 @@ public class DefaultMfaService implements MfaService {
             .put("userId", userInfos.getUserId())
             .put("firstName", userInfos.getFirstName())
             .put("lastName", userInfos.getLastName())
-            .put("userName", userInfos.getUsername());
+            .put("userName", userInfos.getUsername())
+            .put("displayName", userInfos.getUsername());
     }
 
     public Future<JsonObject> startMfaWorkflow(final HttpServerRequest request, final JsonObject session, final UserInfos userInfos) {
