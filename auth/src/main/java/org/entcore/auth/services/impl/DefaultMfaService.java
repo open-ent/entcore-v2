@@ -1,5 +1,6 @@
 package org.entcore.auth.services.impl;
 
+import fr.wseduc.webutils.I18n;
 import fr.wseduc.webutils.Server;
 import fr.wseduc.webutils.email.EmailSender;
 import fr.wseduc.webutils.http.Renders;
@@ -297,10 +298,8 @@ public class DefaultMfaService implements MfaService {
             } else if (StringUtils.isEmpty(to)) {
                 promise.fail("empty.target");
             } else {
-                // Habillage (logo, couleur, signature) de la plateforme, puis de l'établissement de la personne.
-                MailBranding.resolve(eb, request, "mfa", templateParams.getString("userId"))
-                .map( branding -> templateParams.copy().mergeIn(branding) )
-                .compose( params -> processEmailTemplate(request, params, templateName, false) )
+                // templateParams porte déjà l'habillage, résolu par sendTemplatedEmail.
+                processEmailTemplate(request, templateParams, templateName, false)
                 .onFailure(promise::fail)
                 .onSuccess( processedTemplate -> emailSender.sendEmail(
                         request, to, null, null, subject, processedTemplate, null, false,
@@ -322,8 +321,18 @@ public class DefaultMfaService implements MfaService {
 
         protected Future<String> sendTemplatedEmail(final HttpServerRequest request, final String to, final String subjectKey,
                                                     final String templateName, final JsonObject templateParams) {
-            return formatEmailSubject(request, subjectKey, templateParams)
-                .compose( subject -> sendEmail(request, to, subject, templateName, templateParams) );
+            // Habillage (logo, couleur, signature) de la plateforme, puis de l'établissement de la personne.
+            // L'objet porte le même nom que le corps du mail (« ENT Scolaire », ou l'établissement qui a sa
+            // propre identité) plutôt que le projectName du thème, qui vaut « Votre ENT » faute de surcharge.
+            return MailBranding.resolve(eb, request, "mfa", templateParams.getString("userId"))
+                .compose( branding -> {
+                    final JsonObject params = templateParams.copy().mergeIn(branding);
+                    final String subjectTemplate = I18n.getInstance().translate(subjectKey,
+                            Renders.getHost(request), I18n.acceptLanguage(request));
+                    final JsonObject subjectParams = params.copy().put("projectName", branding.getString("brandName"));
+                    return processEmailTemplate(request, subjectParams, subjectTemplate, true)
+                        .compose( subject -> sendEmail(request, to, subject, templateName, params) );
+                });
         }
 
         @Override

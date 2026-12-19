@@ -8,6 +8,9 @@ import io.vertx.core.eventbus.EventBus;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.json.JsonObject;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 /**
  * Habillage des e-mails transactionnels du module {@code auth} (code de vérification, second
  * facteur…) : logo, couleur d'accent, nom et signature.
@@ -61,15 +64,20 @@ public final class MailBranding {
     static JsonObject compose(final HttpServerRequest request, final JsonObject tpl, final JsonObject branding) {
         final String origin = Renders.getScheme(request) + "://" + Renders.getHost(request);
         final String structureLogoId = branding.getString("logo");
+        final String structureId = branding.getString("structureId");
         final String platformLogo = tpl.getString("logoUrl", "");
         final String source = tpl.getString("logoSource", "");
         final boolean platformCustomLogo = !platformLogo.isEmpty() && ("url".equals(source) || source.isEmpty());
 
         final String logoUrl;
         final boolean framed;
-        if (structureLogoId != null) {
-            logoUrl = origin + "/workspace/document/" + structureLogoId;
-            framed = false;
+        if (structureLogoId != null && structureId != null) {
+            // Route publique de l'annuaire, qui relit le logo sur la structure et le cadre en 2,5:1.
+            // Pas /workspace/document/<id> : la messagerie du destinataire n'a pas de session, elle
+            // serait renvoyée vers la page de connexion et afficherait une image cassée.
+            logoUrl = origin + COMMON_EMAIL_LOGO_PATH + "?structure=" + urlEncode(structureId)
+                    + "&v=" + urlEncode(structureLogoId);
+            framed = true;
         } else if (platformCustomLogo) {
             logoUrl = platformLogo;
             framed = false;
@@ -109,6 +117,10 @@ public final class MailBranding {
             }
         }
         return "#2160d8";
+    }
+
+    private static String urlEncode(final String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     private static Future<JsonObject> loadPlatformTemplate(final String templateId) {
