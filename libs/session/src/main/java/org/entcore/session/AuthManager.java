@@ -66,6 +66,8 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 	protected CacheService OAuthCacheService;
 	protected Boolean cluster;
 	protected boolean xsrfOnAuth;
+	/** Restaurations de session en cours, une au plus par identifiant de session. */
+	private final SingleFlight<String, JsonObject> sessionRestorations = new SingleFlight<>();
 
 	public void start(Promise<Void> startPromise) {
 		super.start();
@@ -587,54 +589,66 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 			if (ar.succeeded()) {
 				promise.complete(ar.result());
 			} else if (!sessionStore.inactivityEnabled()) {
-				final JsonObject query = new JsonObject().put("_id", sessionId);
-				mongo.findOne(SESSIONS_COLLECTION, query, event -> {
-					JsonObject res = event.body().getJsonObject("result");
-					String userId;
-					if ("ok".equals(event.body().getString("status")) && res != null &&
-							(userId = res.getString("userId")) != null && !userId.trim().isEmpty()) {
-						final String uId = userId;
-						final boolean secureLocation = getOrElse(res.getBoolean("secureLocation"), false);
-						// Session restaurée depuis MongoDB : le document porte déjà la description
-						// de l'appareil, posée à la création. La reprendre évite que l'appareil
-						// devienne inconnu après un redémarrage de la grille de sessions.
-						final JsonObject restoredClientInfos = new JsonObject()
-								.put("ip", res.getString("ip"))
-								.put("ua", res.getString("ua"))
-								.put("deviceId", res.getString("deviceId"))
-								.put("createdAt", res.getLong("createdAt"));
-						createSession(userId, sessionId, res.getString("SessionIndex"), res.getString("NameID"), secureLocation, null,
-								restoredClientInfos, sId -> {
-									if (sId != null) {
-										sessionStore.getSession(sId, ar2 -> {
-											if (ar2.succeeded()) {
-												JsonObject s = ar2.result();
-												if (s != null) {
-													promise.complete(s);
-												} else {
-													promise.fail("Session not found. 1");
-												}
-											} else {
-												generateSessionInfos(uId, event1 -> {
-													if (event1 != null) {
-														logger.info("Session with store problem : " + event1.encode());
-														promise.complete(event1);
-													} else {
-														promise.fail("Session not found. 2");
-													}
-												});
-											}
-										});
-									} else {
-										promise.fail("Session not found. 3");
-									}
-								});
-					} else {
-						promise.fail("Session not found. 4");
-					}
-				});
+				// Toutes les requêtes du navigateur portent le même cookie : sans regroupement,
+				// chacune relance sa propre reconstruction dans le graphe (cf. SingleFlight).
+				// Chaque appelant reçoit sa copie : aucun ne modifie la session d'un autre.
+				sessionRestorations.run(sessionId, () -> restoreSession(sessionId))
+						.map(s -> s == null ? null : s.copy())
+						.onComplete(promise);
 			} else {
 				promise.fail("Session not found. 5 (with inactivity enabled)");
+			}
+		});
+		return promise.future();
+	}
+
+	/** Recrée depuis MongoDB une session absente de la grille, puis la relit. */
+	private Future<JsonObject> restoreSession(final String sessionId) {
+		final Promise<JsonObject> promise = Promise.promise();
+		final JsonObject query = new JsonObject().put("_id", sessionId);
+		mongo.findOne(SESSIONS_COLLECTION, query, event -> {
+			JsonObject res = event.body().getJsonObject("result");
+			String userId;
+			if ("ok".equals(event.body().getString("status")) && res != null &&
+					(userId = res.getString("userId")) != null && !userId.trim().isEmpty()) {
+				final String uId = userId;
+				final boolean secureLocation = getOrElse(res.getBoolean("secureLocation"), false);
+				// Session restaurée depuis MongoDB : le document porte déjà la description
+				// de l'appareil, posée à la création. La reprendre évite que l'appareil
+				// devienne inconnu après un redémarrage de la grille de sessions.
+				final JsonObject restoredClientInfos = new JsonObject()
+						.put("ip", res.getString("ip"))
+						.put("ua", res.getString("ua"))
+						.put("deviceId", res.getString("deviceId"))
+						.put("createdAt", res.getLong("createdAt"));
+				createSession(userId, sessionId, res.getString("SessionIndex"), res.getString("NameID"), secureLocation, null,
+						restoredClientInfos, sId -> {
+							if (sId != null) {
+								sessionStore.getSession(sId, ar2 -> {
+									if (ar2.succeeded()) {
+										JsonObject s = ar2.result();
+										if (s != null) {
+											promise.complete(s);
+										} else {
+											promise.fail("Session not found. 1");
+										}
+									} else {
+										generateSessionInfos(uId, event1 -> {
+											if (event1 != null) {
+												logger.info("Session with store problem : " + event1.encode());
+												promise.complete(event1);
+											} else {
+												promise.fail("Session not found. 2");
+											}
+										});
+									}
+								});
+							} else {
+								promise.fail("Session not found. 3");
+							}
+						});
+			} else {
+				promise.fail("Session not found. 4");
 			}
 		});
 		return promise.future();
