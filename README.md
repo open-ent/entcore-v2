@@ -1,7 +1,7 @@
 # Entcore v2 — noyau d'Open ENT
 
 * Licence : [AGPL v3](http://www.gnu.org/licenses/agpl.txt) — Copyright Edifice (voir [LICENSE](LICENSE), [NOTICE](NOTICE))
-* Financeur(s) : Edifice
+* Financeur(s) : Edifice, PASS Technologie
 * Développeur(s) : Edifice (noyau d'origine), Pass-Tech (évolutions Open ENT)
 * Description : entcore est le noyau modulaire d'[ENT](https://fr.wikipedia.org/wiki/Espace_num%C3%A9rique_de_travail)
   sur lequel repose [Open ENT](https://github.com/open-ent). Il convient aussi bien au premier qu'au second degré.
