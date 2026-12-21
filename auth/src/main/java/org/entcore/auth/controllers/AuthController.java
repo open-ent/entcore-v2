@@ -67,6 +67,7 @@ import jp.eisbahn.oauth2.server.models.Request;
 import jp.eisbahn.oauth2.server.models.UserData;
 import org.entcore.auth.adapter.ResponseAdapterFactory;
 import org.entcore.auth.adapter.UserInfoAdapter;
+import org.entcore.auth.oauth.EmailFallback;
 import org.entcore.auth.oauth.HttpServerRequestAdapter;
 import org.entcore.auth.oauth.JsonRequestAdapter;
 import org.entcore.auth.oauth.OAuthDataHandler;
@@ -139,6 +140,8 @@ public class AuthController extends BaseController {
 	private MfaService mfaSvc;
 	private OpenIdSloServiceImpl sloServiceImpl;
 	private Set<String> clientIdsAuthorized = new HashSet();
+	// E-mail de substitution par client OAuth (Moodle…) pour les comptes sans e-mail ; sans effet par défaut.
+	private EmailFallback emailFallback = EmailFallback.NONE;
 
 	public enum AuthEvent {
 		ACTIVATION, LOGIN, SMS,
@@ -1178,7 +1181,7 @@ public class AuthController extends BaseController {
 					if (request instanceof SecureHttpServerRequest) {
 						SecureHttpServerRequest sr = (SecureHttpServerRequest) request;
 						String clientId = sr.getAttribute("client_id");
-						info = adapter.getInfo(infos, clientId);
+						info = emailFallback.apply(adapter.getInfo(infos, clientId), clientId);
 						if (isNotEmpty(clientId)) {
 							createStatsEvent(infos, clientId, request);
 						}
@@ -1294,7 +1297,7 @@ public class AuthController extends BaseController {
 							UserInfoAdapter adapter = ResponseAdapterFactory.getUserInfoAdapter(request);
 							SecureHttpServerRequest sr = (SecureHttpServerRequest) request;
 							String clientId = sr.getAttribute("client_id");
-							info = adapter.getInfo(infos, clientId);
+							info = emailFallback.apply(adapter.getInfo(infos, clientId), clientId);
 							renderJson(request, info);
 						} else {
 							unauthorized(request);
@@ -3199,6 +3202,10 @@ public class AuthController extends BaseController {
 
 	public void setUserAuthAccount(UserAuthAccount userAuthAccount) {
 		this.userAuthAccount = userAuthAccount;
+	}
+
+	public void setEmailFallback(EmailFallback emailFallback) {
+		this.emailFallback = emailFallback != null ? emailFallback : EmailFallback.NONE;
 	}
 
 	public void setEventStore(EventStore eventStore) {
