@@ -117,6 +117,13 @@ public class ExternalApplicationController extends BaseController {
 				final boolean updateCas = !StringUtils.isEmpty(casType);
 				final URL addressURL = DefaultAppRegistryService.checkCasUrl(address);
 
+				// Les motifs CAS sont déclarés par établissement : un connecteur global (sans établissement) n'est
+				// possible que pour OAuth 2, pas pour CAS.
+				if (updateCas && DefaultExternalApplicationService.isGlobal(structureId)) {
+					badRequest(request, "appregistry.failed.app.global.cas");
+					return;
+				}
+
 				//for oauth url is not used
 				if (!updateCas || addressURL != null) {
 					externalAppService.createExternalApplication(structureId, body, new Handler<Either<String, JsonObject>>() {

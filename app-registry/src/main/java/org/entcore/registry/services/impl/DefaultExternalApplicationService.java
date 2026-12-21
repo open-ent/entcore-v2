@@ -139,18 +139,64 @@ public class DefaultExternalApplicationService implements ExternalApplicationSer
 		neo.execute(query, params, validResultHandler(handler));
 	}
 
-	@Override
-	public void deleteExternalApplication(String applicationId,  Handler<Either<String, JsonObject>> handler) {
-		String query =
+	/** Suppression d'un connecteur : l'action et le rôle sont facultatifs (un connecteur global n'en a pas toujours). */
+	static String deleteExternalApplicationQuery() {
+		return
 			"MATCH (n:Application:External {id : $id}) " +
 			"WHERE coalesce(n.locked, false) = false " +
-			"MATCH (n)-[r1:PROVIDE]->(a:Action) " +
+			"OPTIONAL MATCH (n)-[r1:PROVIDE]->(a:Action) " +
 			"OPTIONAL MATCH (a)<-[r2:AUTHORIZE]-(r:Role) " +
 			"OPTIONAL MATCH (r)<-[r3:AUTHORIZED]-(g:Group) " +
-			"WHERE r.structureId = n.structureId " +
+			// Un connecteur global et son rôle n'ont pas de structureId : null = null ne s'évalue pas à vrai.
+			"WHERE r.structureId = n.structureId OR (r.structureId IS NULL AND n.structureId IS NULL) " +
 			"DELETE r1, r2, r3, n, a, r ";
+	}
+
+	@Override
+	public void deleteExternalApplication(String applicationId,  Handler<Either<String, JsonObject>> handler) {
+		String query = deleteExternalApplicationQuery();
 		JsonObject params = new JsonObject().put("id", applicationId);
 		neo.execute(query, params, validEmptyHandler(handler));
+	}
+
+	/**
+	 * Action et rôle d'accès d'un connecteur. Le rôle d'un connecteur d'établissement porte le structureId ;
+	 * celui d'un connecteur global n'en a pas (MERGE refuse une propriété nulle).
+	 */
+	static String createActionsAndRolesQuery(boolean global) {
+		return "MATCH (n:Application) " +
+				"WHERE n.id = $id " +
+				// CREATE UNIQUE raisonnait partie par partie : nœud d'abord, relation ensuite.
+				// Deux MERGE le reproduisent ; un MERGE unique sur le motif entier créerait
+				// un doublon du nœud lorsqu'il existe déjà sans la relation.
+				"MERGE (a:Action:WorkflowAction {type: $type, " +
+				"name:$name, displayName:$displayName}) " +
+				"MERGE (n)-[r:PROVIDE]->(a) " +
+				"WITH a " +
+				(global ? "MERGE (r:Role {id: $roleId, name: $roleName}) "
+						: "MERGE (r:Role {id: $roleId, name: $roleName, structureId: $structureId}) ") +
+				"MERGE (r)-[:AUTHORIZE]->(a) " +
+				"RETURN r.id as roleId";
+	}
+
+	/** Paramètres de {@link #createActionsAndRolesQuery(boolean)} : structureId absent pour un connecteur global. */
+	static JsonObject createActionsAndRolesParams(String applicationId, String applicationName, String structureId) {
+		final JsonObject params = new JsonObject()
+				.put("id", applicationId)
+				.put("roleId", UUID.randomUUID().toString())
+				.put("type", "SECURED_ACTION_WORKFLOW")
+				.put("name", applicationName + "|address")
+				.put("roleName", applicationName + "- ACCESS ")
+				.put("displayName", applicationName + ".address");
+		if (!isGlobal(structureId)) {
+			params.put("structureId", structureId);
+		}
+		return params;
+	}
+
+	/** Vrai quand aucun établissement n'est donné : le connecteur est global (tout l'ENT). */
+	public static boolean isGlobal(String structureId) {
+		return structureId == null || structureId.trim().isEmpty();
 	}
 
 	@Override
@@ -159,15 +205,21 @@ public class DefaultExternalApplicationService implements ExternalApplicationSer
 				handler,
 				application,
 				application.getString("name"),
-				structureId,
 				application.getString("address")))
 			return;
 
+		// Sans établissement : connecteur global, valable pour tout l'ENT (exemple : Moodle d'un département,
+		// connecté par OAuth 2). Il n'est rattaché à aucun établissement et son rôle d'accès non plus. La route
+		// n'accepte ce cas que pour un super-administrateur (AppRegistryFilter : un administrateur local doit
+		// fournir un établissement dont il a la charge).
+		final boolean global = isGlobal(structureId);
 		final String applicationName = application.getString("name");
 		final String id = UUID.randomUUID().toString();
 		application.put("scope", new JsonArray("[\"" + application.getString("scope", "").replaceAll("\\s", "\",\"") + "\"]"));
 		application.put("id", id);
-		application.put("structureId", structureId);
+		if (!global) {
+			application.put("structureId", structureId);
+		}
 
 		/* App creation query */
 		final String createApplicationQuery =
@@ -183,27 +235,7 @@ public class DefaultExternalApplicationService implements ExternalApplicationSer
 						new JsonObject().put("applicationName", applicationName).put("props", application));
 
 		/* Underlying action & role creation query */
-		String createActionsAndRolesQuery =
-				"MATCH (n:Application) " +
-				"WHERE n.id = $id " +
-				// CREATE UNIQUE raisonnait partie par partie : nœud d'abord, relation ensuite.
-				// Deux MERGE le reproduisent ; un MERGE unique sur le motif entier créerait
-				// un doublon du nœud lorsqu'il existe déjà sans la relation.
-				"MERGE (a:Action:WorkflowAction {type: $type, " +
-				"name:$name, displayName:$displayName}) " +
-				"MERGE (n)-[r:PROVIDE]->(a) " +
-				"WITH a " +
-				"MERGE (r:Role {id: $roleId, name: $roleName, structureId: $structureId}) " +
-				"MERGE (r)-[:AUTHORIZE]->(a) " +
-				"RETURN r.id as roleId";
-		b.add(createActionsAndRolesQuery, new JsonObject()
-				.put("id", id)
-				.put("roleId", UUID.randomUUID().toString())
-				.put("type", "SECURED_ACTION_WORKFLOW")
-				.put("name", applicationName + "|address")
-				.put("roleName", applicationName + "- ACCESS ")
-				.put("structureId", structureId)
-				.put("displayName", applicationName + ".address"));
+		b.add(createActionsAndRolesQuery(global), createActionsAndRolesParams(id, applicationName, structureId));
 
 		neo.executeTransaction(b.build(), null, true, new Handler<Message<JsonObject>>() {
 			@Override
