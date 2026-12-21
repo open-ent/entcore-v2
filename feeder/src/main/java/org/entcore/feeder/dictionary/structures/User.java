@@ -611,7 +611,12 @@ public class User {
 		transactionHelper.add(query, params);
 	}
 
-	public static void delete(JsonArray deleteUsers, TransactionHelper transactionHelper) {
+	/**
+	 * Ajoute à la transaction la suppression définitive des comptes.
+	 * @return le nombre de requêtes ajoutées : l'appelant qui lit le résultat de {@code getDelete},
+	 * placé juste avant, le retrouve à {@code results.size() - 1 - n}.
+	 */
+	public static int delete(JsonArray deleteUsers, TransactionHelper transactionHelper) {
 		JsonObject params = new JsonObject().put("deleteUsers", deleteUsers);
 
 		// Nettoyage des références mergedWith orphelines avant suppression définitive
@@ -628,6 +633,7 @@ public class User {
 				"OPTIONAL MATCH (u)-[r]-() " +
 				"DELETE u,b,r,rb ";
 		transactionHelper.add(query, params);
+		return 2;
 	}
 
 	public static void addHeadTeacherManual(String userId,String structureExternalId, String classExternalId, TransactionHelper transactionHelper) {

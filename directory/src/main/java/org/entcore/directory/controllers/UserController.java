@@ -528,7 +528,19 @@ public class UserController extends BaseController {
 	@Trace(value = "DELETE_USERS", audit = true, retentionDays = 1825)
 	public void delete(final HttpServerRequest request) {
 		List<String> users = request.params().getAll("userId");
-		userService.delete(users, defaultResponseHandler(request));
+		if (!"true".equals(request.params().get("purge"))) {
+			userService.delete(users, defaultResponseHandler(request));
+			return;
+		}
+		// Purge immédiate (données effacées, compte non restaurable) : super-administrateur seulement.
+		UserUtils.getUserInfos(eb, request, user -> {
+			if (user == null || user.getFunctions() == null
+					|| !user.getFunctions().containsKey(DefaultFunctions.SUPER_ADMIN)) {
+				forbidden(request, "user.purge.forbidden");
+				return;
+			}
+			userService.delete(users, true, defaultResponseHandler(request));
+		});
 	}
 
 	@Post("/user/delete")

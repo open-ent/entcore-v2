@@ -105,6 +105,13 @@ public interface UserService {
 
 	void delete(List<String> users, Handler<Either<String, JsonObject>> result);
 
+	/**
+	 * Supprime des comptes. Avec {@code purge}, un compte activé est supprimé tout de suite, comme un
+	 * compte jamais activé, au lieu de passer en pré-suppression : les modules effacent aussitôt ses
+	 * données et il n'est plus restaurable.
+	 */
+	void delete(List<String> users, boolean purge, Handler<Either<String, JsonObject>> result);
+
 	void restore(List<String> users, Handler<Either<String, JsonObject>> result);
 
 	void addFunction(String id, String functionCode, JsonArray scope, String inherit,

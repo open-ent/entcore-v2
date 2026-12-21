@@ -909,9 +909,15 @@ public class DefaultUserService implements UserService {
 
 	@Override
 	public void delete(List<String> users, Handler<Either<String, JsonObject>> result) {
+		delete(users, false, result);
+	}
+
+	@Override
+	public void delete(List<String> users, boolean purge, Handler<Either<String, JsonObject>> result) {
 		JsonObject action = new JsonObject()
 				.put("action", "manual-delete-user")
-				.put("users", new JsonArray(users));
+				.put("users", new JsonArray(users))
+				.put("purge", purge);
 		eb.request(Directory.FEEDER, action, handlerToAsyncHandler(validEmptyHandler(result)));
 	}
 

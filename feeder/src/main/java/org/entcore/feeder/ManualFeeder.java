@@ -1122,6 +1122,9 @@ public class ManualFeeder extends BusModBase {
 	}
 
 	private void deleteUnlockedUsers(final Message<JsonObject> message, final JsonArray users) {
+		// purge : un compte activé est supprimé tout de suite, comme un compte jamais activé, au lieu
+		// d'attendre la tâche de suppression (delete-user-delay) ; les modules effacent ses données.
+		final boolean purge = message.body().getBoolean("purge", false);
 		String query =
 				"MATCH (u:User)" +
 				"WHERE u.id IN $users AND (u.source IN ['MANUAL', 'CSV', 'CLASS_PARAM', 'BE1D', 'SSO'] OR u.disappearanceDate IS NOT NULL) " +
@@ -1134,6 +1137,7 @@ public class ManualFeeder extends BusModBase {
 					if (users.size() == res.size()) {
 						final Set<String> oldLogins = new HashSet<>();
 						final JsonArray deleteUsers = new JsonArray();
+						final int[] deleteStatements = {0};
 						executeTransaction(message, tx -> {
 							for (Object o : res) {
 								if (!(o instanceof JsonObject)) continue;
@@ -1142,7 +1146,7 @@ public class ManualFeeder extends BusModBase {
 								if (isNotEmpty(id)) {
 									User.backupRelationship(id, false, tx);
 									User.preDelete(id, tx);
-									if (j.getBoolean("inactive", false)) {
+									if (purge || j.getBoolean("inactive", false)) {
 										oldLogins.add(j.getString("login"));
 										if (isNotEmpty(j.getString("loginAlias"))) {
 											oldLogins.add(j.getString("loginAlias"));
@@ -1153,14 +1157,17 @@ public class ManualFeeder extends BusModBase {
 							}
 							if (deleteUsers.size() > 0) {
 								User.getDelete(deleteUsers, tx);
-								User.delete(deleteUsers, tx);
+								deleteStatements[0] = User.delete(deleteUsers, tx);
 							}
 						},
 						m -> {
 							final JsonArray results = m.body().getJsonArray("results");
 							if ("ok".equals(m.body().getString("status")) && deleteUsers.size() > 0 && results != null &&
-									(results.size() - 2) > 0) {
-								final JsonArray r = results.getJsonArray(results.size() - 2);
+									results.size() - 1 - deleteStatements[0] >= 0) {
+								// Résultat de getDelete, juste avant les requêtes de User.delete (le rang
+								// fixe size() - 2 tombait sur une requête de nettoyage : liste vide, modules
+								// jamais prévenus).
+								final JsonArray r = results.getJsonArray(results.size() - 1 - deleteStatements[0]);
 								User.DeleteTask.publishDeleteUsers(eb, eventStore, r);
 								Validator.removeLogins(oldLogins);
 							}
