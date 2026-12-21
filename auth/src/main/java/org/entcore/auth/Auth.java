@@ -32,6 +32,7 @@ import jp.eisbahn.oauth2.server.data.DataHandler;
 import org.apache.commons.lang3.tuple.Pair;
 import org.entcore.auth.controllers.*;
 import org.entcore.auth.controllers.AuthController.AuthEvent;
+import org.entcore.auth.oauth.EmailFallback;
 import org.entcore.auth.oauth.HttpServerRequestAdapter;
 import org.entcore.auth.oauth.OAuthDataHandler;
 import org.entcore.auth.oauth.OAuthDataHandlerFactory;
@@ -132,6 +133,8 @@ public class Auth extends BaseServer {
 
 		AuthController authController = new AuthController(authMap);
 		authController.setEventStore(eventStore);
+		// Réglage facultatif : { "<client OAuth>": "<domaine>" } ; voir EmailFallback.
+		authController.setEmailFallback(new EmailFallback(config.getJsonObject("oauth2-email-fallback")));
 		authController.setUserAuthAccount(userAuthAccount);
 		authController.setOauthDataFactory(oauthDataFactory);
 		authController.setCheckFederatedLogin(checkFederatedLogin);
