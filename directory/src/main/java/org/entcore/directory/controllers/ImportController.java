@@ -36,7 +36,7 @@ import io.vertx.core.http.HttpServerFileUpload;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.json.DecodeException;
 import io.vertx.core.json.JsonObject;
-import org.entcore.common.http.filter.AdminFilter;
+import org.entcore.directory.security.AdminNotDemoFilter;
 import org.entcore.common.http.filter.ResourceFilter;
 import org.entcore.common.storage.Storage;
 import org.entcore.common.user.DefaultFunctions;
@@ -44,7 +44,7 @@ import org.entcore.common.user.UserInfos;
 import org.entcore.common.user.UserUtils;
 import org.entcore.directory.exceptions.ImportException;
 import org.entcore.directory.pojo.ImportInfos;
-import org.entcore.directory.security.TeacherOfClass;
+import org.entcore.directory.security.TeacherOfClassNotDemo;
 import org.entcore.directory.services.ImportService;
 import org.entcore.directory.services.SchoolService;
 
@@ -70,7 +70,7 @@ public class ImportController extends BaseController {
 	}
 
 	@Get("/wizard")
-	@ResourceFilter(AdminFilter.class)
+	@ResourceFilter(AdminNotDemoFilter.class)
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	public void view(HttpServerRequest request) {
@@ -78,7 +78,7 @@ public class ImportController extends BaseController {
 	}
 
     @Post("/wizard/column/mapping")
-    @ResourceFilter(AdminFilter.class)
+    @ResourceFilter(AdminNotDemoFilter.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @MfaProtected()
     public void columnsMapping(final HttpServerRequest request) {
@@ -95,7 +95,7 @@ public class ImportController extends BaseController {
     }
 
 	@Post("/wizard/classes/mapping")
-	@ResourceFilter(AdminFilter.class)
+	@ResourceFilter(AdminNotDemoFilter.class)
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	public void classesMapping(final HttpServerRequest request) {
@@ -113,7 +113,7 @@ public class ImportController extends BaseController {
 
 
     @Post("/wizard/validate")
-    @ResourceFilter(AdminFilter.class)
+    @ResourceFilter(AdminNotDemoFilter.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @MfaProtected()
     public void validateImport(final HttpServerRequest request) {
@@ -137,7 +137,7 @@ public class ImportController extends BaseController {
     }
 
 	@Put("/wizard/validate/:id")
-	@ResourceFilter(AdminFilter.class) // TODO add import owner and check
+	@ResourceFilter(AdminNotDemoFilter.class) // TODO add import owner and check
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	public void validateWithId(final HttpServerRequest request) {
@@ -153,7 +153,7 @@ public class ImportController extends BaseController {
 	}
 
 	@Get("/wizard/import/:id")
-	@ResourceFilter(AdminFilter.class)
+	@ResourceFilter(AdminNotDemoFilter.class)
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	public void findImportDraft(final HttpServerRequest request) {
@@ -161,7 +161,7 @@ public class ImportController extends BaseController {
 	}
 
 	@Post("/wizard/import")
-	@ResourceFilter(AdminFilter.class)
+	@ResourceFilter(AdminNotDemoFilter.class)
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	public void doImport(final HttpServerRequest request) {
@@ -178,7 +178,7 @@ public class ImportController extends BaseController {
 	}
 
 	@Post("/import/:userType/class/:classId")
-	@ResourceFilter(TeacherOfClass.class)
+	@ResourceFilter(TeacherOfClassNotDemo.class)
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	public void doClassImport(final HttpServerRequest request) {
 		request.pause();
@@ -220,7 +220,7 @@ public class ImportController extends BaseController {
 	}
 
 	@Put("/wizard/import/:id")
-	@ResourceFilter(AdminFilter.class) // TODO add import owner and check
+	@ResourceFilter(AdminNotDemoFilter.class) // TODO add import owner and check
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	public void launchImport(final HttpServerRequest request) {
@@ -230,7 +230,7 @@ public class ImportController extends BaseController {
 	}
 
 	@Post("/wizard/update/:id/:profile")
-	@ResourceFilter(AdminFilter.class) // TODO add import owner and check
+	@ResourceFilter(AdminNotDemoFilter.class) // TODO add import owner and check
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	public void createLine(final HttpServerRequest request) {
@@ -245,7 +245,7 @@ public class ImportController extends BaseController {
 	}
 
 	@Put("/wizard/update/:id/:profile")
-	@ResourceFilter(AdminFilter.class) // TODO add import owner and check
+	@ResourceFilter(AdminNotDemoFilter.class) // TODO add import owner and check
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	public void updateLine(final HttpServerRequest request) {
@@ -260,7 +260,7 @@ public class ImportController extends BaseController {
 	}
 
 	@Delete("/wizard/update/:id/:profile/:line")
-	@ResourceFilter(AdminFilter.class) // TODO add import owner and check
+	@ResourceFilter(AdminNotDemoFilter.class) // TODO add import owner and check
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	public void deleteLine(final HttpServerRequest request) {
