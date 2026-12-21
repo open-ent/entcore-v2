@@ -80,6 +80,15 @@ public class GeoAccessController extends BaseController {
                         log.warn("Unable to create events index eventtype_date : " + res.body().encode());
                     }
                 });
+        // Activité d'une adresse IP : tous les événements venus d'elle, sans parcourir la collection
+        mongo.command(new JsonObject().put("createIndexes", EVENTS).put("indexes", new JsonArray()
+                .add(new JsonObject().put("name", "ip_date")
+                        .put("key", new JsonObject().put("ip", 1).put("date", -1)))).encode(),
+                res -> {
+                    if (!"ok".equals(res.body().getString("status"))) {
+                        log.warn("Unable to create events index ip_date : " + res.body().encode());
+                    }
+                });
         mongo.command(new JsonObject().put("createIndexes", GeoAccessPolicies.EVENTS_COLLECTION).put("indexes", new JsonArray()
                 .add(new JsonObject().put("name", "date").put("key", new JsonObject().put("date", -1)))).encode(),
                 res -> { });
@@ -493,6 +502,209 @@ public class GeoAccessController extends BaseController {
             result.add(entry);
         }
         return result;
+    }
+
+    // ───────────────────────────── Activité d'une adresse IP ─────────────────────────────
+
+    private static final java.util.regex.Pattern IP_PATTERN = java.util.regex.Pattern.compile("[0-9A-Fa-f.:]{2,45}");
+    private static final int IP_MAX_EVENTS = 500;
+    private static final int IP_MAX_ACCOUNTS = 300;
+
+    /**
+     * Tout ce que le journal des événements du socle a reçu d'une adresse IP sur une période :
+     * localisation, comptes qui l'ont utilisée (avec leurs types d'événements, navigateurs et
+     * dates), répartition par type, et les derniers événements. Sert à repérer une même
+     * personne derrière plusieurs comptes. ADML : événements des établissements de son périmètre.
+     * Paramètres : {@code ip} (obligatoire), {@code days} (défaut 90, max 366) ; pour le seul
+     * journal : {@code types} (types d'événements, séparés par des virgules) et {@code userId}.
+     */
+    @Get("/admin/geo-access/ip")
+    @SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+    public void ipActivity(final HttpServerRequest request) {
+        withAdmin(request, user -> {
+            final String ip = GeoIpLocator.normalizeIp(request.params().get("ip"));
+            if (ip == null || !IP_PATTERN.matcher(ip).matches()) {
+                badRequest(request, "invalid.ip");
+                return;
+            }
+            int days;
+            try {
+                days = Math.max(1, Math.min(MAX_DAYS, Integer.parseInt(request.params().get("days"))));
+            } catch (Exception e) {
+                days = 90;
+            }
+            final long from = System.currentTimeMillis() - days * 24L * 3600 * 1000;
+            // L'en-tête brut peut valoir « client, proxy » : égalité, ou préfixe suivi d'une virgule.
+            // Deux branches sans alternance dans l'expression, pour que l'index ip_date serve.
+            final JsonObject match = new JsonObject()
+                    .put("$or", new JsonArray()
+                            .add(new JsonObject().put("ip", ip))
+                            .add(new JsonObject().put("ip", new JsonObject()
+                                    .put("$regex", "^" + ip.replace(".", "\\.") + " *,"))))
+                    .put("date", new JsonObject().put("$gte", from));
+            final Set<String> scope = viewScope(user);
+            if (scope != null) {
+                match.put("structures", new JsonObject().put("$in", new JsonArray(new ArrayList<>(scope))));
+            }
+            // Filtres du seul journal : les comptes et la répartition restent complets.
+            final JsonObject journalMatch = new JsonObject();
+            final String types = request.params().get("types");
+            if (types != null && !types.trim().isEmpty()) {
+                final JsonArray list = new JsonArray();
+                for (String t : types.split(",")) {
+                    if (t.trim().matches("[A-Za-z_]{1,40}")) {
+                        list.add(t.trim());
+                    }
+                }
+                journalMatch.put("event-type", new JsonObject().put("$in", list));
+            }
+            final String journalUser = request.params().get("userId");
+            if (journalUser != null && !journalUser.trim().isEmpty()) {
+                journalMatch.put("userId", journalUser.trim());
+            }
+            final JsonArray journal = new JsonArray();
+            if (!journalMatch.isEmpty()) {
+                journal.add(new JsonObject().put("$match", journalMatch));
+            }
+            journal.add(new JsonObject().put("$sort", new JsonObject().put("date", -1)))
+                    .add(new JsonObject().put("$limit", IP_MAX_EVENTS))
+                    .add(new JsonObject().put("$project", new JsonObject()
+                            .put("type", "$event-type").put("module", 1).put("date", 1).put("userId", 1)
+                            .put("profil", 1).put("ua", 1).put("deviceType", 1).put("osName", 1)
+                            .put("resourceType", "$resource-type").put("ip", 1)));
+            final JsonObject facets = new JsonObject()
+                    .put("total", new JsonArray().add(new JsonObject().put("$count", "n")))
+                    .put("types", new JsonArray()
+                            .add(new JsonObject().put("$group", new JsonObject()
+                                    .put("_id", "$event-type").put("count", new JsonObject().put("$sum", 1))))
+                            .add(new JsonObject().put("$sort", new JsonObject().put("count", -1))))
+                    .put("accounts", new JsonArray()
+                            .add(new JsonObject().put("$group", new JsonObject()
+                                    .put("_id", "$userId")
+                                    .put("count", new JsonObject().put("$sum", 1))
+                                    .put("first", new JsonObject().put("$min", "$date"))
+                                    .put("last", new JsonObject().put("$max", "$date"))
+                                    .put("types", new JsonObject().put("$addToSet", "$event-type"))
+                                    .put("profiles", new JsonObject().put("$addToSet", "$profil"))
+                                    .put("uas", new JsonObject().put("$addToSet", "$ua"))
+                                    .put("logins", new JsonObject().put("$sum", new JsonObject().put("$cond",
+                                            new JsonArray().add(new JsonObject().put("$eq",
+                                                    new JsonArray().add("$event-type").add("LOGIN"))).add(1).add(0))))))
+                            .add(new JsonObject().put("$sort", new JsonObject().put("last", -1)))
+                            .add(new JsonObject().put("$limit", IP_MAX_ACCOUNTS))
+                            .add(new JsonObject().put("$project", new JsonObject()
+                                    .put("count", 1).put("first", 1).put("last", 1).put("types", 1)
+                                    .put("profiles", 1).put("logins", 1)
+                                    .put("uas", new JsonObject().put("$slice", new JsonArray().add("$uas").add(5))))))
+                    .put("accountCount", new JsonArray()
+                            .add(new JsonObject().put("$group", new JsonObject().put("_id", "$userId")))
+                            .add(new JsonObject().put("$count", "n")))
+                    .put("events", journal);
+            final JsonObject command = new JsonObject()
+                    .put("aggregate", EVENTS)
+                    .put("allowDiskUse", true)
+                    .put("pipeline", new JsonArray()
+                            .add(new JsonObject().put("$match", match))
+                            .add(new JsonObject().put("$facet", facets)))
+                    .put("cursor", new JsonObject());
+            final int finalDays = days;
+            mongo.command(command.encode(), new DeliveryOptions().setSendTimeout(60_000L), res -> {
+                final JsonArray batch = "ok".equals(res.body().getString("status"))
+                        ? res.body().getJsonObject("result", new JsonObject())
+                            .getJsonObject("cursor", new JsonObject()).getJsonArray("firstBatch") : null;
+                if (batch == null || batch.isEmpty()) {
+                    log.error("IP activity aggregation failed : " + res.body().encode());
+                    renderError(request);
+                    return;
+                }
+                final JsonObject r = batch.getJsonObject(0);
+                final JsonArray accounts = r.getJsonArray("accounts", new JsonArray());
+                final JsonArray ids = new JsonArray();
+                for (Object o : accounts) {
+                    final Object id = o instanceof JsonObject ? ((JsonObject) o).getValue("_id") : null;
+                    if (id instanceof String) {
+                        ids.add(id);
+                    }
+                }
+                final JsonObject geo = GeoIpLocator.getInstance().locate(ip);
+                GeoAccessPolicies.active().onComplete(pol -> describeUsers(ids).onComplete(users -> {
+                    final JsonObject byId = users.succeeded() ? users.result() : new JsonObject();
+                    final JsonArray accountsOut = new JsonArray();
+                    for (Object o : accounts) {
+                        if (!(o instanceof JsonObject)) continue;
+                        final JsonObject a = ((JsonObject) o).copy();
+                        final Object id = a.remove("_id");
+                        a.put("userId", id);
+                        if (id instanceof String && byId.containsKey((String) id)) {
+                            a.mergeIn(byId.getJsonObject((String) id));
+                        }
+                        accountsOut.add(a);
+                    }
+                    final JsonArray typesOut = new JsonArray();
+                    for (Object o : r.getJsonArray("types", new JsonArray())) {
+                        if (o instanceof JsonObject) {
+                            typesOut.add(new JsonObject().put("type", ((JsonObject) o).getValue("_id"))
+                                    .put("count", ((JsonObject) o).getValue("count")));
+                        }
+                    }
+                    final JsonObject location = new JsonObject();
+                    if (geo != null) {
+                        for (String k : new String[]{"country", "countryName", "region", "city", "lat", "lon", "private"}) {
+                            if (geo.containsKey(k)) {
+                                location.put(k, geo.getValue(k));
+                            }
+                        }
+                    }
+                    Boolean outOfZone = null;
+                    for (JsonObject p : pol.succeeded() ? pol.result() : Collections.<JsonObject>emptyList()) {
+                        if (GeoAccessPolicy.SCOPE_PLATFORM.equals(p.getString("scope"))) {
+                            outOfZone = GeoAccessPolicy.isOutOfZone(p, ip, geo);
+                        }
+                    }
+                    final JsonArray total = r.getJsonArray("total", new JsonArray());
+                    final JsonArray accountCount = r.getJsonArray("accountCount", new JsonArray());
+                    renderJson(request, new JsonObject()
+                            .put("ip", ip)
+                            .put("days", finalDays)
+                            .put("geoipAvailable", GeoIpLocator.getInstance().isAvailable())
+                            .put("location", location)
+                            .put("outOfZone", outOfZone)
+                            .put("total", total.isEmpty() ? 0 : total.getJsonObject(0).getInteger("n", 0))
+                            .put("accountCount", accountCount.isEmpty() ? 0 : accountCount.getJsonObject(0).getInteger("n", 0))
+                            .put("types", typesOut)
+                            .put("accounts", accountsOut)
+                            .put("events", r.getJsonArray("events", new JsonArray()))
+                            .put("eventsLimit", IP_MAX_EVENTS));
+                }));
+            });
+        });
+    }
+
+    /** Nom, identifiant de connexion, profil et état des comptes, par identifiant. */
+    private Future<JsonObject> describeUsers(final JsonArray ids) {
+        final Promise<JsonObject> promise = Promise.promise();
+        if (ids.isEmpty()) {
+            promise.complete(new JsonObject());
+            return promise.future();
+        }
+        // Nœud seul dans un MATCH obligatoire : le IN emprunte l'index sur les deux moteurs.
+        final String query = "MATCH (u:User) WHERE u.id IN $ids "
+                + "RETURN u.id AS id, u.displayName AS displayName, u.login AS login, "
+                + "u.profiles AS userProfiles, u.blocked AS blocked, u.activationCode IS NULL AS activated";
+        Neo4j.getInstance().execute(query, new JsonObject().put("ids", ids), res -> {
+            final JsonObject out = new JsonObject();
+            final JsonArray rows = "ok".equals(res.body().getString("status")) ? res.body().getJsonArray("result") : null;
+            if (rows != null) {
+                for (Object o : rows) {
+                    if (o instanceof JsonObject && ((JsonObject) o).getString("id") != null) {
+                        final JsonObject row = ((JsonObject) o).copy();
+                        out.put((String) row.remove("id"), row);
+                    }
+                }
+            }
+            promise.complete(out);
+        });
+        return promise.future();
     }
 
     /** Journal des connexions hors zone (plus récentes d'abord). ADML : son périmètre. */
