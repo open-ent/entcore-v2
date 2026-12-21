@@ -23,18 +23,32 @@ import org.entcore.auth.services.SafeRedirectionService;
 
 import io.vertx.core.http.HttpServerRequest;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 public class OAuthAuthorizationResponse {
 
 	public static void code(HttpServerRequest request,
 			String redirectUri, String code, String state, String nonce) {
-		String params = "code=" + code;
+		doRedirect(request, redirectUri, codeParams(code, state, nonce));
+	}
+
+	/**
+	 * Paramètres de l'adresse de retour d'une autorisation réussie. Chaque valeur est encodée : le « state » est
+	 * choisi par le client et peut contenir « ? », « & » ou « = ». Exemple (Moodle) : le state
+	 * « /auth/oauth2/login.php?wantsurl&sesskey=abc&id=5 » doit revenir en un seul paramètre
+	 * (state=%2Fauth%2Foauth2%2Flogin.php%3Fwantsurl%26sesskey%3Dabc%26id%3D5) ; non encodé, ses « & » étaient lus comme
+	 * des paramètres de l'adresse et le client perdait sa session (« session échue »).
+	 */
+	static String codeParams(String code, String state, String nonce) {
+		String params = "code=" + encode(code);
 		if (state != null && !state.trim().isEmpty()) {
-			params += "&state=" + state;
+			params += "&state=" + encode(state);
 		}
 		if (nonce != null && !nonce.trim().isEmpty()) {
-			params += "&nonce=" + nonce;
+			params += "&nonce=" + encode(nonce);
 		}
-		doRedirect(request, redirectUri, params);
+		return params;
 	}
 
 	public static void invalidRequest(HttpServerRequest request, String redirectUri, String state) {
@@ -66,11 +80,20 @@ public class OAuthAuthorizationResponse {
 	}
 
 	private static void error(HttpServerRequest request, String redirectUri, String error, String state) {
+		doRedirect(request, redirectUri, errorParams(error, state));
+	}
+
+	/** Paramètres de l'adresse de retour d'une erreur ; le « state » est encodé comme pour {@link #codeParams}. */
+	static String errorParams(String error, String state) {
 		String params = "error=" + error;
 		if (state != null && !state.trim().isEmpty()) {
-			params += "&state=" + state;
+			params += "&state=" + encode(state);
 		}
-		doRedirect(request, redirectUri, params);
+		return params;
+	}
+
+	private static String encode(String value) {
+		return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8);
 	}
 
 	private static void doRedirect(HttpServerRequest request, String redirectUri, String params) {
