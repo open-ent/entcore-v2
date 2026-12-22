@@ -1124,12 +1124,14 @@ public class ManualFeeder extends BusModBase {
 	private void deleteUnlockedUsers(final Message<JsonObject> message, final JsonArray users) {
 		// purge : un compte activé est supprimé tout de suite, comme un compte jamais activé, au lieu
 		// d'attendre la tâche de suppression (delete-user-delay) ; les modules effacent ses données.
+		// Réservée au super-administrateur (contrôlée par directory), elle accepte aussi un compte
+		// importé (AAF…) encore présent dans l'annuaire : un import qui le contient encore le recréera.
 		final boolean purge = message.body().getBoolean("purge", false);
 		String query =
 				"MATCH (u:User)" +
-				"WHERE u.id IN $users AND (u.source IN ['MANUAL', 'CSV', 'CLASS_PARAM', 'BE1D', 'SSO'] OR u.disappearanceDate IS NOT NULL) " +
+				"WHERE u.id IN $users AND ($purge OR u.source IN ['MANUAL', 'CSV', 'CLASS_PARAM', 'BE1D', 'SSO'] OR u.disappearanceDate IS NOT NULL) " +
 				"return u.id as id, u.externalId AS externalId, u.login as login, u.loginAlias as loginAlias, u.activationCode IS NOT NULL as inactive ";
-		neo4j.execute(query, new JsonObject().put("users", users), new Handler<Message<JsonObject>>() {
+		neo4j.execute(query, new JsonObject().put("users", users).put("purge", purge), new Handler<Message<JsonObject>>() {
 			@Override
 			public void handle(Message<JsonObject> event) {
 				JsonArray res = event.body().getJsonArray("result");
