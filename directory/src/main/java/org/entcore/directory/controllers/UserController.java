@@ -562,7 +562,7 @@ public class UserController extends BaseController {
 	}
 
 	@Put("/restore/user")
-	@ResourceFilter(AnyAdminOfUser.class)
+	@ResourceFilter(AnyAdminOfUserNotDemo.class)
 	@SecuredAction(value = "", type = ActionType.RESOURCE)
 	@MfaProtected()
 	@Trace(value = "RESTORE_USERS", audit = true, retentionDays = 1825)

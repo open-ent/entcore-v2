@@ -25,6 +25,7 @@ import org.entcore.auth.security.ClientDevice;
 import org.entcore.auth.services.ImpersonationService;
 import org.entcore.common.events.EventStore;
 import org.entcore.common.impersonation.Impersonation;
+import org.entcore.common.user.DemoAccounts;
 import org.entcore.common.user.UserInfos;
 import org.entcore.common.user.UserUtils;
 import org.entcore.common.utils.MapFactory;
@@ -194,9 +195,17 @@ public class ImpersonationController extends BaseController {
 						asked > 0L ? asked : Impersonation.DEFAULT_DURATION_MS,
 						Impersonation.MAX_DURATION_MS);
 
-				impersonationService.checkTarget(admin, body.getString("userId"))
-					.onFailure(th -> forbidden(request, th.getMessage()))
-					.onSuccess(target -> openSession(request, admin, target, reason, duration));
+				// Compte de démonstration (partagé entre visiteurs) : pas d'assistance. Un visiteur
+				// s'en servait pour parcourir les comptes de l'établissement de démonstration.
+				DemoAccounts.notDemo(admin, notDemo -> {
+					if (!Boolean.TRUE.equals(notDemo)) {
+						forbidden(request, "impersonation.error.demo");
+						return;
+					}
+					impersonationService.checkTarget(admin, body.getString("userId"))
+						.onFailure(th -> forbidden(request, th.getMessage()))
+						.onSuccess(target -> openSession(request, admin, target, reason, duration));
+				});
 			}));
 	}
 

@@ -22,6 +22,7 @@ package org.entcore.directory.security;
 import fr.wseduc.webutils.http.Binding;
 import io.vertx.core.Future;
 import io.vertx.core.Promise;
+import org.entcore.common.user.DemoAccounts;
 import org.entcore.common.user.UserInfos;
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpServerRequest;
@@ -34,6 +35,21 @@ public class AddFunctionFilter extends AdmlOfUser {
 	@Override
 	protected void additionnalsChecks(HttpServerRequest resourceRequest,
 			Binding binding, UserInfos user, UserInfos.Function adminLocal, final Handler<Boolean> handler) {
+		// Compte de démonstration : aucune fonction ne s'attribue. Un visiteur se donnait ainsi des
+		// administrateurs à lui, qui gardaient l'accès une fois le lien de démonstration expiré.
+		// La requête est en pause (AdmlOfUser) : on peut lire le graphe avant le corps.
+		DemoAccounts.notDemo(user, notDemo -> {
+			if (!Boolean.TRUE.equals(notDemo)) {
+				handler.handle(false);
+				resourceRequest.resume();
+				return;
+			}
+			checkFunction(resourceRequest, adminLocal, handler);
+		});
+	}
+
+	private void checkFunction(final HttpServerRequest resourceRequest, final UserInfos.Function adminLocal,
+			final Handler<Boolean> handler) {
 		bodyToJson(resourceRequest, new Handler<JsonObject>() {
 			@Override
 			public void handle(JsonObject event) {

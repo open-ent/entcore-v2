@@ -28,6 +28,7 @@ import org.entcore.common.http.filter.AdminUpdateFilter;
 import org.entcore.common.http.filter.ResourcesProvider;
 import org.entcore.common.neo4j.Neo4j;
 import org.entcore.common.user.DefaultFunctions;
+import org.entcore.common.user.DemoAccounts;
 import org.entcore.common.user.UserInfos;
 import org.entcore.directory.controllers.*;
 import io.vertx.core.Handler;
@@ -86,9 +87,11 @@ public class DirectoryResourcesProvider implements ResourcesProvider {
 				case "addUser":
 				case "csv" :
 				case "findUsers" :
-				case "createUser" :
 				case "update" :
 					isClassTeacher(request, user, handler);
+					break;
+				case "createUser" :
+					unlessDemo(user, handler, () -> isClassTeacher(request, user, handler));
 					break;
 				case "listAdmin" :
 					isAdmin(user, true, handler);
@@ -192,7 +195,7 @@ public class DirectoryResourcesProvider implements ResourcesProvider {
 					isSchoolMember(request, user, handler);
 					break;
 				case "createUser" :
-					isAdminOfStructureOrClass2(request, user, handler);
+					unlessDemo(user, handler, () -> isAdminOfStructureOrClass2(request, user, handler));
 					break;
 				case "export" :
 					isAdminOfStructureOrClass3(request, user, handler);
@@ -352,6 +355,22 @@ public class DirectoryResourcesProvider implements ResourcesProvider {
 		} else {
 			handler.handle(false);
 		}
+	}
+
+	/**
+	 * Refuse aux comptes de démonstration (cf. {@link DemoAccounts}), sinon passe au contrôle
+	 * suivant. Un visiteur créait des comptes, les activait avec son propre mot de passe et gardait
+	 * l'accès une fois le lien de démonstration expiré. La requête est déjà en pause : on lit le
+	 * graphe avant que le contrôle suivant ne lise le corps.
+	 */
+	private static void unlessDemo(final UserInfos user, final Handler<Boolean> handler, final Runnable next) {
+		DemoAccounts.notDemo(user, notDemo -> {
+			if (Boolean.TRUE.equals(notDemo)) {
+				next.run();
+			} else {
+				handler.handle(false);
+			}
+		});
 	}
 
 	private void isAdminOfStructureOrClass2(final HttpServerRequest request, UserInfos user,

@@ -3,6 +3,7 @@ package org.entcore.directory.security;
 import fr.wseduc.webutils.http.Binding;
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpServerRequest;
+import org.entcore.common.user.DemoAccounts;
 import org.entcore.common.user.UserInfos;
 
 /**

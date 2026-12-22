@@ -1,19 +1,20 @@
-package org.entcore.directory.security;
+package org.entcore.common.user;
 
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import org.entcore.common.neo4j.Neo4j;
-import org.entcore.common.user.DefaultFunctions;
-import org.entcore.common.user.UserInfos;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Comptes de démonstration : partagés entre visiteurs, ils ne doivent pas importer d'utilisateurs.
+ * Comptes de démonstration : partagés entre visiteurs, ils ne doivent ni importer ou créer des
+ * utilisateurs, ni attribuer de fonction, ni restaurer un compte supprimé, ni ouvrir une
+ * assistance. Sinon un visiteur se crée ses propres administrateurs, qui gardent l'accès une fois
+ * le lien de démonstration expiré, et fait revenir ce qu'on a supprimé.
  *
  * <p>Est un compte de démonstration, comme pour le dashboard ({@code server/demo-account.ts}) :</p>
  * <ul>
@@ -22,8 +23,8 @@ import java.util.Map;
  *       {@code demo = true} sur le nœud {@code Structure} par l'écran « Comptes de démonstration »
  *       du dashboard (/admin/demo).</li>
  * </ul>
- * <p>Le super-administrateur n'est jamais concerné. En cas d'erreur de lecture, on refuse : un
- * import empêché se rejoue, un import fait par un visiteur doit être défait à la main.</p>
+ * <p>Le super-administrateur n'est jamais concerné. En cas d'erreur de lecture, on refuse : une
+ * action empêchée se rejoue, une action faite par un visiteur doit être défaite à la main.</p>
  */
 public final class DemoAccounts {
 
@@ -40,8 +41,15 @@ public final class DemoAccounts {
 		return functions != null && functions.containsKey(DefaultFunctions.SUPER_ADMIN);
 	}
 
-	/** Répond {@code true} si l'appelant peut importer des utilisateurs (pas un compte de démo). */
-	public static void notDemo(final HttpServerRequest request, final UserInfos user, final Handler<Boolean> handler) {
+	/**
+	 * Répond {@code true} si l'appelant n'est pas un compte de démonstration. Ne touche pas au
+	 * flux de la requête : à appeler quand elle est déjà mise en pause (ou déjà lue).
+	 */
+	public static void notDemo(final UserInfos user, final Handler<Boolean> handler) {
+		if (user == null) {
+			handler.handle(false);
+			return;
+		}
 		if (isSuperAdmin(user)) {
 			handler.handle(true);
 			return;
@@ -50,9 +58,7 @@ public final class DemoAccounts {
 		final JsonObject params = new JsonObject()
 				.put("userId", user.getUserId())
 				.put("structures", new JsonArray(new ArrayList<>(structures)));
-		request.pause();
 		Neo4j.getInstance().execute(QUERY, params, r -> {
-			request.resume();
 			final JsonArray res = r.body().getJsonArray("result");
 			if (!"ok".equals(r.body().getString("status")) || res == null || res.size() != 1) {
 				handler.handle(false);
@@ -63,6 +69,19 @@ public final class DemoAccounts {
 			final long total = asLong(row.getValue("total"));
 			final long demo = asLong(row.getValue("demo"));
 			handler.handle(!(locked || (total > 0 && demo == total)));
+		});
+	}
+
+	/** Comme {@link #notDemo(UserInfos, Handler)}, en mettant la requête en pause le temps de la lecture. */
+	public static void notDemo(final HttpServerRequest request, final UserInfos user, final Handler<Boolean> handler) {
+		if (user != null && isSuperAdmin(user)) {
+			handler.handle(true);
+			return;
+		}
+		request.pause();
+		notDemo(user, ok -> {
+			request.resume();
+			handler.handle(ok);
 		});
 	}
 
