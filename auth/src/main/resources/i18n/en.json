@@ -97,6 +97,7 @@
     "auth.error.ban": "You have made too many login attempts.",
     "auth.error.blockedProfileType": "We temporarily restrict access to the educational social network to certain user profiles. Please try again later.",
     "auth.error.blockedUser": "The administrator of your establishment has blocked your access to your educational network.",
+    "auth.error.deletedUser": "Your account is being deleted: you can no longer sign in. If this is a mistake, please contact the administrator of your establishment.",
     "auth.error.global": "Your educational network is temporarily unavailable, our team is doing its utmost to resolve these problems as quickly as possible.",
     "auth.error.otpDisabled": "Unauthorized authentication method",
     "auth.force.change.pw.header": "You must reset your password",

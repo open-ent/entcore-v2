@@ -45,6 +45,7 @@ import org.entcore.common.neo4j.TransactionHelper;
 import org.entcore.common.notification.TimelineHelper;
 import org.entcore.common.user.UserDataSync;
 import org.entcore.common.user.UserInfos;
+import org.entcore.common.user.UserUtils;
 import org.entcore.feeder.Feeder;
 import org.entcore.feeder.utils.TransactionManager;
 import org.entcore.feeder.utils.Validator;
@@ -344,6 +345,22 @@ public class User {
 					public void handle(Message<JsonObject> m) {
 						if ("ok".equals(m.body().getString("status"))) {
 							log.info("PreDelete users : " + users.encode());
+							// Un compte pré-supprimé ne garde aucune session ouverte. La tâche n'a pas
+							// de bus à elle : on prend celui du contexte Vert.x qui exécute ce rappel.
+							final io.vertx.core.Context ctx = Vertx.currentContext();
+							final EventBus bus = ctx != null ? ctx.owner().eventBus() : null;
+							for (Object o : users) {
+								if (bus == null) break;
+								if (!(o instanceof JsonObject)) continue;
+								final String id = ((JsonObject) o).getString("id");
+								if (id != null) {
+									UserUtils.deleteSessionsByUserId(bus, id, dropped -> {
+										if (dropped.failed()) {
+											log.warn("Sessions non fermées pour le compte pré-supprimé " + id, dropped.cause());
+										}
+									});
+								}
+							}
 						} else {
 							log.error(m.body().encode());
 						}

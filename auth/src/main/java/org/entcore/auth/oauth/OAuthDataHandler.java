@@ -65,6 +65,7 @@ public class OAuthDataHandler extends DataHandler implements OpenIdDataHandler {
 	public static final String AUTH_ERROR_PASSWORD_RESET = "auth.error.password.reset";
 	public static final String AUTH_ERROR_ACTIVATION_CODE = "auth.error.activation.code";
 	public static final String AUTH_ERROR_BLOCKED_USER = "auth.error.blockedUser";
+	public static final String AUTH_ERROR_DELETED_USER = "auth.error.deletedUser";
 	public static final String AUTH_ERROR_BLOCKED_PROFILETYPE = "auth.error.blockedProfileType";
 	public static final String AUTH_ERROR_OTP_DISABLED = "auth.error.otpDisabled";
 	private static final String AUTH_ERROR_GLOBAL = "auth.error.global";
@@ -198,7 +199,7 @@ public class OAuthDataHandler extends DataHandler implements OpenIdDataHandler {
 		query += "OPTIONAL MATCH (p:Profile) " +
 				"WHERE n.profiles IS NOT NULL AND p.name = head(n.profiles) " +
 				"RETURN DISTINCT n.id as userId, n.password as password, p.blocked as blockedProfile, " +
-				"n.otp as otp, n.otpiat as otpiat, n.resetCode as resetCode, n.resetDate as resetDate, n.activationCode as activationCode, n.blocked as blockedUser, n.lastLogin as lastLogin, head(n.profiles) as profile, "
+				"n.otp as otp, n.otpiat as otpiat, n.resetCode as resetCode, n.resetDate as resetDate, n.activationCode as activationCode, n.blocked as blockedUser, n.deleteDate IS NOT NULL as deletedUser, n.lastLogin as lastLogin, head(n.profiles) as profile, "
 				+
 				"n.login as login, n.loginAlias as loginAlias";
 		Map<String, Object> params = new HashMap<>();
@@ -273,6 +274,28 @@ public class OAuthDataHandler extends DataHandler implements OpenIdDataHandler {
 	}
 
 	private void checkPassword(JsonArray result, String password, String username,
+			Handler<Try<AccessDenied, String>> handler) {
+		final JsonObject first = result.getJsonObject(0);
+		if (first != null && first.getBoolean("deletedUser", false)) {
+			// Compte en pré-suppression (deleteDate posée, en attente de la purge) : la connexion est
+			// refusée. Le refus n'est dit qu'une fois le secret vérifié (mot de passe ou code à usage
+			// unique), pour ne pas révéler l'état d'un compte à qui n'en connaît que l'identifiant ;
+			// un échec reste un échec ordinaire.
+			checkSecret(result, password, username, t -> {
+				try {
+					t.get();
+					log.info("Connexion refusée à un compte en pré-suppression : " + username);
+					handler.handle(new Try<AccessDenied, String>(new AccessDenied(AUTH_ERROR_DELETED_USER)));
+				} catch (AccessDenied denied) {
+					handler.handle(t);
+				}
+			});
+			return;
+		}
+		checkSecret(result, password, username, handler);
+	}
+
+	private void checkSecret(JsonArray result, String password, String username,
 			Handler<Try<AccessDenied, String>> handler) {
 		JsonObject r = result.getJsonObject(0);
 
@@ -806,7 +829,7 @@ public class OAuthDataHandler extends DataHandler implements OpenIdDataHandler {
 		query += "OPTIONAL MATCH (p:Profile) " +
 				"WHERE n.profiles IS NOT NULL AND p.name = head(n.profiles) " +
 				"RETURN DISTINCT n.id as userId, n.password as password, p.blocked as blockedProfile, " +
-				"n.otp as otp, n.otpiat as otpiat, n.resetCode as resetCode, n.resetDate as resetDate, n.activationCode as activationCode, n.blocked as blockedUser, n.lastLogin as lastLogin, head(n.profiles) as profile, "
+				"n.otp as otp, n.otpiat as otpiat, n.resetCode as resetCode, n.resetDate as resetDate, n.activationCode as activationCode, n.blocked as blockedUser, n.deleteDate IS NOT NULL as deletedUser, n.lastLogin as lastLogin, head(n.profiles) as profile, "
 				+
 				"n.login as login, n.loginAlias as loginAlias";
 		Map<String, Object> params = new HashMap<>();

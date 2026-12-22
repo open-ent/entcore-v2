@@ -807,6 +807,14 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 		final Promise<Pair<String, JsonObject>> sessionPromise = Promise.promise();
 		final String sessionId = (sId != null) ? sId : UUID.randomUUID().toString();
 		generateSessionInfos(userId, rawInfos -> bannedIp(userId, rawInfos, clientInfos).onComplete(banned -> {
+			// Compte en pré-suppression : aucune session, par quelque voie que ce soit (mot de passe,
+			// SSO, mobile, restauration d'une session permanente, assistance). Le refus par mot de
+			// passe a son message propre dans OAuthDataHandler ; ici, c'est le filet commun.
+			if (rawInfos != null && rawInfos.getBoolean("deletePending", false)) {
+				logger.info("Session refusée à un compte en pré-suppression : " + userId);
+				sessionPromise.fail(USER_DELETE_PENDING);
+				return;
+			}
 			if (banned.succeeded() && banned.result() != null) {
 				sessionPromise.fail(IP_BANNED);
 				return;
@@ -856,6 +864,9 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 
 	/** Motif d'échec d'une création de session refusée par un bannissement d'adresse. */
 	public static final String IP_BANNED = "ip.banned";
+
+	/** Motif d'échec d'une création de session refusée à un compte en pré-suppression. */
+	public static final String USER_DELETE_PENDING = "user.delete.pending";
 
 	/**
 	 * Bannissement d'adresse IP : passage commun à toutes les créations, restaurations et

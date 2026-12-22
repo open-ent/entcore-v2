@@ -40,6 +40,7 @@ import org.entcore.common.schema.Source;
 //import org.entcore.common.schema.users.User;
 //import org.entcore.common.schema.structures.Structure;
 import org.entcore.common.user.UserInfos;
+import org.entcore.common.user.UserUtils;
 import org.entcore.common.user.position.UserPositionService;
 import org.entcore.common.user.position.impl.DefaultUserPositionService;
 import org.entcore.common.utils.StringUtils;
@@ -1163,6 +1164,21 @@ public class ManualFeeder extends BusModBase {
 							}
 						},
 						m -> {
+							if ("ok".equals(m.body().getString("status"))) {
+								// Un compte pré-supprimé ne garde aucune session ouverte : sans cela, il
+								// continue de naviguer jusqu'à l'expiration de la sienne.
+								for (Object o : res) {
+									if (!(o instanceof JsonObject)) continue;
+									final String id = ((JsonObject) o).getString("id");
+									if (isNotEmpty(id)) {
+										UserUtils.deleteSessionsByUserId(eb, id, dropped -> {
+											if (dropped.failed()) {
+												logger.warn("Sessions non fermées pour le compte pré-supprimé " + id, dropped.cause());
+											}
+										});
+									}
+								}
+							}
 							final JsonArray results = m.body().getJsonArray("results");
 							if ("ok".equals(m.body().getString("status")) && deleteUsers.size() > 0 && results != null &&
 									results.size() - 1 - deleteStatements[0] >= 0) {
