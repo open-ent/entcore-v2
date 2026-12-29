@@ -97,4 +97,17 @@ public class ScimV2UnitTest {
                 ScimClientAuth.check(token.copy().put("remote_user", "u-123"), "scim:read", allowed));
         assertFalse(ScimClientAuth.hasScope("scim:readonly", "scim:read"));
     }
+
+    @Test
+    public void queriesNeverAddAnAggregationInTheSameStep() {
+        // Régression du 29/12/2026 : ArcadeDB refusait « directGroups + collect(...) »
+        // (AmbiguousAggregationExpression), GET /scim/v2/Users répondait en erreur.
+        final java.util.regex.Pattern additionnee = java.util.regex.Pattern.compile(
+                "\\+\\s*collect\\s*\\(|collect\\s*\\((?:[^()]|\\([^()]*\\))*\\)\\s*\\+");
+        assertFalse(additionnee.matcher(ScimV2Service.USER_PROJECTION).find());
+        assertFalse(additionnee.matcher(ScimV2Service.GROUP_MEMBERS).find());
+        // Les deux voies d'adhésion (groupe direct et classe) restent réunies.
+        assertTrue(ScimV2Service.USER_PROJECTION.contains("directGroups + classGroups AS groups"));
+        assertTrue(ScimV2Service.GROUP_MEMBERS.contains("direct + classMembers AS members"));
+    }
 }

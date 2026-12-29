@@ -306,14 +306,23 @@ public class ScimFeeder {
 
     /** Retrait des adhésions de source SCIM (null = toutes) ; les adhésions d'autres sources restent. */
     private Future<JsonObject> removeMembers(String groupId, JsonArray userIds) {
-        final String filter = userIds == null ? "" : "AND u.id IN $users ";
-        return exec("MATCH (g:Group {id:$id}) " +
+        return exec(removeMembersQuery(userIds != null),
+                new JsonObject().put("id", groupId).put("users", userIds == null ? new JsonArray() : userIds).put("source", SOURCE),
+                "scim.group.members.error");
+    }
+
+    /**
+     * Requête de retrait. Agréger puis réunir, en deux étapes : ArcadeDB refuse
+     * « direct + collect(r) » dans la même (AmbiguousAggregationExpression).
+     */
+    static String removeMembersQuery(boolean onlyGivenUsers) {
+        final String filter = onlyGivenUsers ? "AND u.id IN $users " : "";
+        return "MATCH (g:Group {id:$id}) " +
                 "OPTIONAL MATCH (u:User)-[r:IN {source:$source}]->(g) WHERE true " + filter +
                 "WITH g, collect(r) AS direct " +
                 "OPTIONAL MATCH (u:User)-[r:IN {source:$source}]->(:ProfileGroup)-[:DEPENDS]->(g) WHERE true " + filter +
-                "WITH direct + collect(r) AS rels FOREACH (r IN rels | DELETE r) RETURN size(rels) AS removed ",
-                new JsonObject().put("id", groupId).put("users", userIds == null ? new JsonArray() : userIds).put("source", SOURCE),
-                "scim.group.members.error");
+                "WITH direct, collect(r) AS viaClass " +
+                "WITH direct + viaClass AS rels FOREACH (r IN rels | DELETE r) RETURN size(rels) AS removed ";
     }
 
     /** Entrée d'audit d'une écriture de l'API /scim/v2. */

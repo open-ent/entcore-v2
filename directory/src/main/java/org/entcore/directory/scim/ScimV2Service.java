@@ -19,27 +19,31 @@ public class ScimV2Service {
 
     private static final String GROUP_LABELS = "(g:Class OR g:FunctionalGroup OR g:ManualGroup)";
 
-    private static final String USER_PROJECTION =
+    // ArcadeDB refuse d'additionner une liste et une agrégation dans la même étape, ex.
+    // « directGroups + collect(...) » (AmbiguousAggregationExpression) : agréger d'abord, réunir ensuite.
+    static final String USER_PROJECTION =
             "OPTIONAL MATCH (u)-[:IN]->(:ProfileGroup)-[:DEPENDS]->(s:Structure) " +
             "WITH u, collect(DISTINCT {id: s.id, name: s.name}) AS structures " +
             "OPTIONAL MATCH (u)-[:IN]->(fg:Group) WHERE fg:FunctionalGroup OR fg:ManualGroup " +
             "WITH u, structures, collect(DISTINCT {id: fg.id, name: fg.name}) AS directGroups " +
             "OPTIONAL MATCH (u)-[:IN]->(:ProfileGroup)-[:DEPENDS]->(c:Class) " +
+            "WITH u, structures, directGroups, collect(DISTINCT {id: c.id, name: c.name}) AS classGroups " +
             "RETURN u.id AS id, u.login AS login, u.externalId AS externalId, u.scimExternalId AS scimExternalId, " +
             "u.firstName AS firstName, u.lastName AS lastName, u.displayName AS displayName, u.email AS email, " +
             "u.blocked AS blocked, u.deleteDate AS deleteDate, u.activationCode AS activationCode, " +
             "u.profiles AS profiles, u.source AS source, u.birthDate AS birthDate, " +
             "u.created AS created, u.modified AS modified, structures, " +
-            "directGroups + collect(DISTINCT {id: c.id, name: c.name}) AS groups ";
+            "directGroups + classGroups AS groups ";
 
     private static final String GROUP_PROJECTION =
             "OPTIONAL MATCH (g)-[:BELONGS|DEPENDS]->(s:Structure) " +
             "WITH g, head(collect(s)) AS s ";
-    private static final String GROUP_MEMBERS =
+    static final String GROUP_MEMBERS =
             "OPTIONAL MATCH (m:User)-[:IN]->(g) " +
             "WITH g, s, collect(DISTINCT {id: m.id, displayName: m.displayName}) AS direct " +
             "OPTIONAL MATCH (cm:User)-[:IN]->(:ProfileGroup)-[:DEPENDS]->(g) " +
-            "WITH g, s, direct + collect(DISTINCT {id: cm.id, displayName: cm.displayName}) AS members ";
+            "WITH g, s, direct, collect(DISTINCT {id: cm.id, displayName: cm.displayName}) AS classMembers " +
+            "WITH g, s, direct + classMembers AS members ";
     private static final String GROUP_RETURN =
             "RETURN g.id AS id, g.name AS name, g.externalId AS externalId, g.scimExternalId AS scimExternalId, " +
             "g.source AS source, g.created AS created, g.modified AS modified, " +
