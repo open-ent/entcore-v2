@@ -52,6 +52,13 @@ import java.util.Set;
  */
 public class DormantDeviceKeysTask implements Handler<Long> {
 
+    // Paramètre écrit « $ids » : ArcadeDB refuse l'ancienne forme « {ids} ».
+    // Seul le choix devenu impossible est effacé : un compte qui avait choisi le courriel ou
+    // l'application garde le sien.
+    static final String REFRESH_PROJECTIONS_QUERY =
+            "MATCH (u:User) WHERE u.id IN $ids SET u.deviceMfa = false, "
+                    + "u.mfaType = CASE WHEN u.mfaType = 'device' THEN null ELSE u.mfaType END";
+
     private static final Logger log = LoggerFactory.getLogger(DormantDeviceKeysTask.class);
 
     /** Au-delà, une clé prouvée est tenue pour perdue. */
@@ -113,10 +120,7 @@ public class DormantDeviceKeysTask implements Handler<Long> {
         final JsonArray ids = new JsonArray();
         userIds.forEach(ids::add);
         Neo4j.getInstance().execute(
-                "MATCH (u:User) WHERE u.id IN {ids} SET u.deviceMfa = false, "
-                        // Seul le choix devenu impossible est effacé : un compte qui avait
-                        // choisi le courriel ou l'application garde le sien.
-                        + "u.mfaType = CASE WHEN u.mfaType = 'device' THEN null ELSE u.mfaType END",
+                REFRESH_PROJECTIONS_QUERY,
                 new JsonObject().put("ids", ids),
                 res -> {
                     if (!"ok".equals(res.body().getString("status"))) {

@@ -78,6 +78,15 @@ public class DeviceAuthController extends BaseController {
     /** Usage porté par les assertions d'enrôlement. */
     private static final String PURPOSE_ENROL = "enrol";
 
+    // Paramètres écrits « $id » : ArcadeDB refuse l'ancienne forme « {id} ».
+    static final String CLEAR_DEVICE_MFA_QUERY =
+            "MATCH (u:User {id: $id}) WHERE u.mfaType = 'device' REMOVE u.mfaType";
+    static final String USER_STRUCTURES_QUERY =
+            "MATCH (u:User {id: $id})-[:IN]->(:ProfileGroup)-[:DEPENDS]->(s:Structure) "
+                    + "RETURN COLLECT(DISTINCT s.id) as structures";
+    static final String PROJECT_DEVICE_MFA_QUERY =
+            "MATCH (u:User {id: $id}) SET u.deviceMfa = $flag";
+
     /** Usage porté par les assertions qui ouvrent une session. */
     private static final String PURPOSE_LOGIN = "login";
 
@@ -347,7 +356,7 @@ public class DeviceAuthController extends BaseController {
     private Future<Void> clearDeviceMfaPreference(final String userId) {
         final Promise<Void> promise = Promise.promise();
         Neo4j.getInstance().execute(
-                "MATCH (u:User {id: {id}}) WHERE u.mfaType = 'device' REMOVE u.mfaType",
+                CLEAR_DEVICE_MFA_QUERY,
                 new JsonObject().put("id", userId),
                 res -> {
                     if (!"ok".equals(res.body().getString("status"))) {
@@ -398,8 +407,7 @@ public class DeviceAuthController extends BaseController {
     private Future<JsonArray> structuresOf(final String userId) {
         final Promise<JsonArray> promise = Promise.promise();
         Neo4j.getInstance().execute(
-                "MATCH (u:User {id: {id}})-[:IN]->(:ProfileGroup)-[:DEPENDS]->(s:Structure) "
-                        + "RETURN COLLECT(DISTINCT s.id) as structures",
+                USER_STRUCTURES_QUERY,
                 new JsonObject().put("id", userId),
                 res -> {
                     if (!"ok".equals(res.body().getString("status"))) {
@@ -798,7 +806,7 @@ public class DeviceAuthController extends BaseController {
         return credentialService.hasProvenFor(userId).compose(hasProven -> {
             final Promise<Void> promise = Promise.promise();
             Neo4j.getInstance().execute(
-                    "MATCH (u:User {id: {id}}) SET u.deviceMfa = {flag}",
+                    PROJECT_DEVICE_MFA_QUERY,
                     new JsonObject().put("id", userId).put("flag", hasProven),
                     res -> {
                         if (!"ok".equals(res.body().getString("status"))) {
