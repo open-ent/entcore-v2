@@ -201,15 +201,28 @@ public class TraceFilter implements Filter {
     }
 
     private void getBody(HttpServerRequest request, Promise<Object> future) {
-        request.bodyHandler(bodyEvt -> {
-            String body = XSSUtils.stripXSS(bodyEvt.toString("UTF-8"));
-            if (body == null || "".equals(body.trim())){
-                future.complete(null);
-            } else {
-                Object parsedBody  = body.startsWith("{") ? new JsonObject(body) : new JsonArray(body);
-                future.complete(parsedBody);
-            }
-        });
+        // La réponse peut se terminer après la fin de la requête (ex. accès refusé après une recherche
+        // en base, PUT /incidents/punishments/:id/acknowledge sans jeton) : Vert.x interdit alors de
+        // poser un bodyHandler (« Request has already been read ») et le corps n'est plus lisible.
+        // La trace est alors enregistrée sans corps, plutôt que perdue avec une erreur non gérée.
+        if (request.isEnded()) {
+            future.complete(null);
+            return;
+        }
+        try {
+            request.bodyHandler(bodyEvt -> {
+                String body = XSSUtils.stripXSS(bodyEvt.toString("UTF-8"));
+                if (body == null || "".equals(body.trim())){
+                    future.complete(null);
+                } else {
+                    Object parsedBody  = body.startsWith("{") ? new JsonObject(body) : new JsonArray(body);
+                    future.complete(parsedBody);
+                }
+            });
+        } catch (IllegalStateException e) {
+            // La requête s'est terminée entre le contrôle et la pose du gestionnaire.
+            future.complete(null);
+        }
     }
 
     private String getRequestServiceMethod(HttpServerRequest request) {
