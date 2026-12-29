@@ -51,6 +51,28 @@ public class OAuthAuthorizationResponse {
 		return params;
 	}
 
+	/**
+	 * Adresse de retour vers /auth/oauth2/auth une fois l'usager connecté. Le « state » est facultatif en OAuth2
+	 * (RFC 6749, §4.1.1) : absent, il est omis de l'adresse, comme dans codeParams. Avant ce correctif, un client
+	 * qui n'en envoyait pas (ex. /auth/oauth2/auth?client_id=GlpiSSO&response_type=code&redirect_uri=…&scope=openid)
+	 * provoquait une NullPointerException non traitée : la requête restait sans réponse.
+	 */
+	public static String loginPath(String responseType, String clientId, String redirectUri, String scope,
+			String state, String nonce) {
+		final StringBuilder path = new StringBuilder("/auth/oauth2/auth?");
+		if (state != null && !state.trim().isEmpty()) {
+			path.append("state=").append(encode(state)).append('&');
+		}
+		path.append("scope=").append(encode(scope))
+				.append("&response_type=").append(encode(responseType))
+				.append("&redirect_uri=").append(encode(redirectUri))
+				.append("&client_id=").append(encode(clientId));
+		if (nonce != null && !nonce.isEmpty()) {
+			path.append("&nonce=").append(encode(nonce));
+		}
+		return path.toString();
+	}
+
 	public static void invalidRequest(HttpServerRequest request, String redirectUri, String state) {
 		error(request, redirectUri, "invalid_request", state);
 	}

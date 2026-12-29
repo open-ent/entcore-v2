@@ -352,23 +352,10 @@ public class AuthController extends BaseController {
 	}
 
 	private void redirectToLogin(HttpServerRequest request, String responseType, String clientId, String redirectUri, String scope, String state, String nonce) {
-		String path = "/auth/oauth2/auth?state=%s&scope=%s&response_type=%s&redirect_uri=%s&client_id=%s";
-		if (!StringUtils.isEmpty(nonce)) path += "&nonce=%s";
-
 		String location = "";
 		try {
-			final String responseTypeEnc = URLEncoder.encode(responseType, StandardCharsets.UTF_8.toString());
-			final String clientIdEnc = URLEncoder.encode(clientId, StandardCharsets.UTF_8.toString());
-			final String redirectUriEnc = URLEncoder.encode(redirectUri, StandardCharsets.UTF_8.toString());
-			final String scopeEnc = URLEncoder.encode(scope, StandardCharsets.UTF_8.toString());
-			final String stateEnc = URLEncoder.encode(state, StandardCharsets.UTF_8.toString());
-			final String pathFormated;
-			if (!StringUtils.isEmpty(nonce)) {
-				final String nonceEnc = URLEncoder.encode(nonce, StandardCharsets.UTF_8.toString());
-				pathFormated = String.format(path, stateEnc, scopeEnc, responseTypeEnc, redirectUriEnc, clientIdEnc, nonceEnc);
-			} else {
-				pathFormated = String.format(path, stateEnc, scopeEnc, responseTypeEnc, redirectUriEnc, clientIdEnc);
-			}
+			// « state » et « nonce » sont facultatifs : voir OAuthAuthorizationResponse.loginPath.
+			final String pathFormated = loginPath(responseType, clientId, redirectUri, scope, state, nonce);
 			final String callback = URLEncoder.encode(pathFormated, StandardCharsets.UTF_8.toString());
 			final String cookieCallback = getScheme(request) + "://" + getHost(request) + pathFormated;
 			if (config.containsKey("oauthLoginUri")) {

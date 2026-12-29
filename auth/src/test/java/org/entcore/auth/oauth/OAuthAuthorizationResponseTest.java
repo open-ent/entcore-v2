@@ -67,4 +67,33 @@ public class OAuthAuthorizationResponseTest {
 		assertEquals(STATE_MOODLE, lus.get("state"));
 		assertTrue(lus.size() == 2);
 	}
+
+	// --- loginPath : adresse de retour vers /auth/oauth2/auth après connexion ---
+
+	@Test
+	public void sansStateLAdresseDeConnexionEstConstruiteSansErreur() {
+		// Régression du 29/12/2026 : /auth/oauth2/auth?client_id=GlpiSSO&response_type=code&redirect_uri=…&scope=openid
+		// (sans state) levait une NullPointerException, la requête restait sans réponse.
+		final String path = OAuthAuthorizationResponse.loginPath("code", "GlpiSSO",
+				"https://glpi.ent-scolaire.fr/plugins/singlesignon/front/callback.php", "openid", null, null);
+		assertEquals("/auth/oauth2/auth?scope=openid&response_type=code"
+				+ "&redirect_uri=https%3A%2F%2Fglpi.ent-scolaire.fr%2Fplugins%2Fsinglesignon%2Ffront%2Fcallback.php"
+				+ "&client_id=GlpiSSO", path);
+		assertFalse("aucun paramètre state ne doit apparaître", path.contains("state="));
+	}
+
+	@Test
+	public void unStateVideEstOmisCommeUnStateAbsent() {
+		assertFalse(OAuthAuthorizationResponse.loginPath("code", "c", "https://x.fr/cb", "openid", "  ", null)
+				.contains("state="));
+	}
+
+	@Test
+	public void leStateEtLeNonceSontEncodesEtGardentLOrdreHabituel() {
+		final String path = OAuthAuthorizationResponse.loginPath("code", "moodle", "https://m.fr/cb", "openid userinfo",
+				STATE_MOODLE, "n&1=2");
+		assertEquals("/auth/oauth2/auth?state=%2Fauth%2Foauth2%2Flogin.php%3Fwantsurl%26sesskey%3DamVo8XXu1P%26id%3D5"
+				+ "&scope=openid+userinfo&response_type=code&redirect_uri=https%3A%2F%2Fm.fr%2Fcb&client_id=moodle"
+				+ "&nonce=n%261%3D2", path);
+	}
 }
