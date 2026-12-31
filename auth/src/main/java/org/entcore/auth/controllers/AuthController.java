@@ -678,8 +678,10 @@ public class AuthController extends BaseController {
 		context.put("passwordRegex", passwordPolicy.regexFor(request));
 		context.put("mandatory", config.getJsonObject("mandatory", new JsonObject()));
 		// Lien « Créer un compte » de la page de connexion : seulement si une inscription est proposée.
-		final String registerUrl = config.getString("register-url", "");
-		if (!registerUrl.isEmpty()) context.put("registerUrl", registerUrl);
+		// Le réglage peut être présent mais vide : « register-url: ${AUTH_REGISTER_URL:-} » donne null,
+		// et la valeur par défaut de getString ne s'applique qu'à une clé absente.
+		final String registerUrl = config.getString("register-url");
+		if (registerUrl != null && !registerUrl.isEmpty()) context.put("registerUrl", registerUrl);
 		// Version de la plateforme, au pied de la page de connexion.
 		final JsonObject platform = org.entcore.auth.utils.PlatformVersion.get(config.getString("platform-name", "Open ENT"));
 		if (platform != null) context.put("platform", platform);
